@@ -3,10 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f3ece0" id="page-theme-color" />
+  <script>
+    try { if (localStorage.getItem('collin-portfolio-theme') === 'dark') document.documentElement.classList.add('theme-dark'); } catch (_) {}
+  </script>
   <title>COLLIN — Tech Builder &amp; On-Camera Storyteller | Toronto, Canada</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Caveat:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Caveat:wght@600;700&family=Comfortaa:wght@400;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #f3ece0;
@@ -1572,6 +1576,134 @@
       box-shadow: 5px 6px 0 var(--border), 0 12px 22px rgba(23,21,19,.12);
     }
 
+  
+    /* BRAND COLLABORATIONS — clean, static partner card */
+    .collab-wall{margin:54px 0 42px;padding:0;background:transparent;color:var(--ink);border-radius:0;position:relative;overflow:visible}
+    .collab-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:22px}
+    .collab-head h3{font-family:'Anton',sans-serif;text-transform:uppercase;font-size:clamp(30px,5vw,54px);line-height:.98;margin:8px 0 0;letter-spacing:.01em}
+    .collab-head h3 span{color:var(--rust)}
+    .collab-intro{color:var(--muted);max-width:310px;font-size:14px;line-height:1.6;margin:0}
+    .collab-card{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(210px,.9fr);gap:24px;align-items:center;background:#f4eee5;color:#171513;border:1.5px solid var(--border);border-radius:9px;padding:clamp(22px,4vw,36px);position:relative;box-shadow:7px 7px 0 var(--border)}
+    .collab-brandline{display:flex;align-items:center;gap:15px;margin-bottom:24px}
+    .seamly-mark{width:54px;height:54px;border-radius:12px;background:#171513;color:#fff;display:grid;place-items:center;font-size:30px;font-weight:900;font-family:Arial,sans-serif;letter-spacing:-.12em;padding-right:4px;box-shadow:3px 3px 0 #e99a78}
+    .seamly-word{font-family:'Comfortaa',sans-serif;font-weight:800;font-size:clamp(31px,5vw,48px);letter-spacing:-.08em;line-height:1}
+    .collab-status{display:inline-flex;align-items:center;gap:8px;background:#e8d5c7;color:#6b321f;border-radius:4px;padding:8px 12px;font-size:10px;font-weight:900;text-transform:uppercase;letter-spacing:.1em}
+    .collab-status:before{content:"";width:7px;height:7px;background:#b65b37;border-radius:50%}
+    .collab-card h4{font-family:'Anton',sans-serif;text-transform:uppercase;font-size:clamp(25px,4vw,38px);line-height:1.02;margin:15px 0 10px}
+    .collab-card p{color:#635b54;line-height:1.65;font-size:14px;max-width:510px;margin:0}
+    .collab-visual{min-height:180px;border-radius:7px;background:#171513;color:#fff;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;padding:clamp(20px,3vw,30px);position:relative}
+    .collab-visual .visual-kicker{font-size:9px;font-weight:900;letter-spacing:.2em;color:#e99a78;text-transform:uppercase}
+    .collab-visual .visual-number{font-family:'Anton',sans-serif;font-size:clamp(58px,8vw,88px);line-height:.9;color:#f4eee5;margin:12px 0 7px}
+    .collab-visual .visual-label{font-size:12px;font-weight:900;letter-spacing:.12em;text-transform:uppercase}
+    .collab-visual .visual-location{font-size:10px;color:rgba(255,255,255,.58);letter-spacing:.1em;margin-top:16px}
+    .collab-link{display:inline-flex;margin-top:18px;color:#8c4329;font-weight:900;font-size:12px;text-decoration:none;border-bottom:1px solid currentColor;padding-bottom:4px}
+    .collab-foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:17px;color:var(--muted);font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+    @media(max-width:680px){.collab-card{grid-template-columns:1fr}.collab-visual{min-height:145px}.collab-head{align-items:flex-start}}
+
+    /* OPTIONAL DARK / HIGH-CONTRAST THEME */
+    html.theme-dark{
+      color-scheme:dark;
+      --bg:#070B12;
+      --bg-card:#121D2A;
+      --paper:#0D1723;
+      --ink:#F7FAFF;
+      --muted:#C9D4E1;
+      --rust:#FF956E;
+      --rust-dark:#FFB99A;
+      --border:#52677D;
+      --depth-shadow:rgba(0,0,0,.68);
+      --depth-highlight:rgba(255,255,255,.10);
+      background:var(--bg);
+    }
+    html.theme-dark body{background:var(--bg);color:var(--ink)}
+    html.theme-dark body::before{opacity:.025;background-image:radial-gradient(rgba(220,232,246,.7) .65px,transparent .65px)}
+    html.theme-dark header{background:rgba(7,11,18,.96);border-bottom-color:var(--border)}
+    html.theme-dark .top-ticker{background:#111B28;color:#F7FAFF;border-bottom-color:var(--border)}
+    html.theme-dark .top-ticker .dot{color:var(--rust)}
+    html.theme-dark section{border-bottom-color:rgba(201,212,225,.22)}
+    html.theme-dark .btn{background:var(--rust);color:#10151D;border-color:var(--rust);box-shadow:4px 4px 0 #52677D}
+    html.theme-dark .btn:hover{background:var(--rust-dark);color:#10151D}
+    html.theme-dark .btn-light{background:#1A2A3B;color:#F7FAFF;border-color:#7890A8}
+    html.theme-dark .btn-light:hover{background:#263B51;color:#FFFFFF}
+    html.theme-dark .rust-board{background:#A63D22;color:#FFFFFF;border-color:#879BB0}
+    html.theme-dark .white-chip{background:#172637;color:#F7FAFF;border-color:#7890A8;box-shadow:2px 2px 0 #52677D}
+    html.theme-dark .vibe-tab{color:#F7FAFF;border-color:#7890A8}
+    html.theme-dark .vibe-tab.active,html.theme-dark .vibe-tab:hover{background:var(--rust);color:#10151D;border-color:var(--rust)}
+    html.theme-dark .photo-note,html.theme-dark .photo-note:nth-child(2n),html.theme-dark .photo-note:nth-child(3n){
+      --note-color:#172637!important;
+      background:#172637!important;
+      color:#F7FAFF;
+      border-color:#7890A8;
+      box-shadow:7px 8px 0 rgba(0,0,0,.72);
+    }
+    html.theme-dark .photo-note::before{background:#40566D;border-color:#91A4B8;box-shadow:0 2px 4px rgba(0,0,0,.35)}
+    html.theme-dark .photo-note figcaption,html.theme-dark .photo-note .note-kicker,html.theme-dark .photo-note .note-copy{color:#F7FAFF}
+    html.theme-dark .flip-card.photo-note .flip-front{background:#172637!important;border-color:#7890A8}
+    html.theme-dark .flip-card::after{background:#1A2A3B;color:#F7FAFF;border-color:#91A4B8}
+    html.theme-dark .flip-card.card .flip-back{background:#0D1723;color:#F7FAFF;border-color:#7890A8}
+    html.theme-dark .flip-card.ledger-box .flip-back{background:#121D2A;color:#F7FAFF;border-color:#7890A8}
+    html.theme-dark .collab-wall{color:var(--ink)}
+    html.theme-dark .collab-intro,html.theme-dark .collab-foot{color:var(--muted)}
+    html.theme-dark .collab-card{background:#101B28;color:#F7FAFF;border:1.5px solid #8196AB;box-shadow:7px 7px 0 #26394D}
+    html.theme-dark .seamly-mark{background:#F7FAFF;color:#10151D;box-shadow:3px 3px 0 var(--rust)}
+    html.theme-dark .collab-status{background:#26394D;color:#FFD1BE;border:1px solid #8298AD}
+    html.theme-dark .collab-status:before{background:var(--rust)}
+    html.theme-dark .collab-card h4{color:#F7FAFF}
+    html.theme-dark .collab-card p{color:#D2DCE7}
+    html.theme-dark .collab-visual{background:#172637;color:#F7FAFF;border:1px solid #7890A8;box-shadow:inset 4px 0 0 var(--rust)}
+    html.theme-dark .collab-visual .visual-kicker,html.theme-dark .collab-visual .visual-number{color:#FFB99A}
+    html.theme-dark .collab-visual .visual-location{color:#D2DCE7}
+    html.theme-dark .collab-link,html.theme-dark .collab-link:visited{color:#FFB99A}
+    html.theme-dark a:focus-visible,html.theme-dark button:focus-visible,html.theme-dark input:focus-visible,html.theme-dark select:focus-visible,html.theme-dark textarea:focus-visible{outline:3px solid #FFB99A;outline-offset:3px}
+    html.theme-dark ::selection{background:#FFB99A;color:#10151D}
+
+    /* Theme switch stays visible and readable in both palettes. */
+    .theme-toggle{
+      display:inline-flex;align-items:center;justify-content:center;gap:8px;
+      min-height:42px;padding:9px 13px;border:1.5px solid var(--border);
+      border-radius:999px;background:var(--paper);color:var(--ink);
+      font:800 11px/1 'Plus Jakarta Sans',sans-serif;letter-spacing:.04em;
+      cursor:pointer;white-space:nowrap;transition:background .2s ease,color .2s ease,border-color .2s ease,transform .2s ease;
+    }
+    .theme-toggle:hover{transform:translateY(-2px);background:var(--bg-card)}
+    .theme-toggle .theme-icon{font-size:15px;line-height:1}
+    html.theme-dark .theme-toggle{background:#172637;color:#F7FAFF;border-color:#91A4B8}
+    html.theme-dark .theme-toggle:hover{background:#263B51}
+    @media(max-width:760px){
+      .nav-wrap{flex-wrap:wrap;gap:10px}
+      .theme-toggle{min-height:38px;padding:8px 11px}
+    }
+    @media(prefers-reduced-motion:reduce){.theme-toggle{transition:none}}
+
+
+  
+    /* RÉSUMÉ ACCESS — view online or download the same PDF */
+    .resume-section{padding-top:56px}
+    .resume-card{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(230px,.8fr);gap:30px;align-items:center;padding:clamp(24px,4vw,42px);background:var(--bg-card);border:1.5px solid var(--border);border-radius:14px;box-shadow:6px 7px 0 var(--border);color:var(--ink);overflow:hidden}
+    .resume-kicker{font-family:'Caveat',cursive;font-size:25px;color:var(--rust);margin-bottom:8px}
+    .resume-copy h2{font-family:'Anton',sans-serif;font-size:clamp(36px,5.5vw,62px);line-height:.96;text-transform:uppercase;margin:0 0 15px}
+    .resume-copy h2 .script{color:var(--rust);font-size:.88em}
+    .resume-copy p{max-width:530px;color:var(--muted);font-size:14px;line-height:1.7;margin:0}
+    .resume-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}
+    .resume-view{background:var(--rust);color:#171513;border-color:var(--rust)}
+    .resume-download{background:var(--paper);color:var(--ink);border-color:var(--border)}
+    .resume-meta{margin-top:18px;color:var(--muted);font-size:9px;font-weight:800;letter-spacing:.14em}
+    .resume-meta span{color:var(--rust);padding:0 5px}
+    .resume-preview{min-height:270px;display:flex;align-items:center;justify-content:center;position:relative;padding:12px 24px}
+    .resume-paper{width:min(100%,250px);min-height:270px;background:#fff;color:#171513;border:1px solid #d6d0c8;box-shadow:8px 10px 0 rgba(0,0,0,.2);padding:22px 19px;transform:rotate(2deg);font-family:Arial,sans-serif}
+    .resume-paper-top{font-size:11px;font-weight:900;text-align:center;letter-spacing:.03em}
+    .resume-paper-sub{font-size:5.8px;text-align:center;color:#555;margin-top:4px}
+    .resume-paper-rule{height:2px;background:#171513;margin:12px 0}
+    .resume-paper-label{font-size:7px;font-weight:900;margin:12px 0 6px}
+    .resume-paper-lines i,.resume-paper-skills i{display:block;height:3px;background:#dedede;border-radius:3px;margin:5px 0}
+    .resume-paper-lines i:nth-child(2){width:92%}.resume-paper-lines i:nth-child(3){width:86%}.resume-paper-lines i:nth-child(4){width:72%}
+    .resume-paper-skills{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.resume-paper-skills i{height:4px;margin:4px 0}
+    .resume-paper-footer{font-size:6px;color:#777;text-align:right;margin-top:15px}
+    .resume-file-stamp{position:absolute;right:5px;bottom:16px;width:58px;height:58px;display:grid;place-content:center;text-align:center;background:var(--rust);color:#171513;border:2px solid var(--bg-card);outline:1px solid var(--rust);border-radius:50%;font-size:8px;font-weight:900;line-height:1.1;transform:rotate(9deg)}
+    .resume-file-stamp strong{font-family:'Anton',sans-serif;font-size:20px}
+    @media(max-width:760px){.resume-card{grid-template-columns:1fr}.resume-preview{min-height:240px}.resume-file-stamp{right:9%;bottom:8px}}
+    @media(max-width:480px){.resume-actions{flex-direction:column;align-items:stretch}.resume-actions .btn{justify-content:center}.resume-preview{padding:10px 40px}}
+
   </style> 
   <!-- GoatCounter Analytics -->
 <script
@@ -1606,7 +1738,11 @@
         <a href="#tech">T141 Stack</a>
         <a href="#audience">Dashboard</a>
         <a href="#brands">Partner Up</a>
+        <a href="#resume">Résumé</a>
       </nav>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false" aria-label="Switch to dark high-contrast theme">
+        <span class="theme-icon" aria-hidden="true">◐</span><span class="theme-label">Dark mode</span>
+      </button>
       <a class="btn burst-btn" href="mailto:collinslinus16@gmail.com?subject=Brand%20Campaign%20Inquiry%20for%20Collin">Book Collin</a>
     </div>
   </header>
@@ -1627,7 +1763,7 @@
 
           <div class="ledger-box hero-anim-4">
             <div class="ledger-cell">
-              <div class="ledger-num"><span class="count-up" data-target="16507" data-decimals="0">0</span></div>
+              <div class="ledger-num"><span class="count-up" data-target="17500" data-decimals="0">0</span></div>
               <div class="ledger-label">IG Dashboard Views · 30 Days</div>
             </div>
             <div class="ledger-cell">
@@ -1635,7 +1771,7 @@
               <div class="ledger-label">Audience Aged 18–34</div>
             </div>
             <div class="ledger-cell">
-              <div class="ledger-num"><span class="count-up" data-target="971" data-decimals="0">0</span>+</div>
+              <div class="ledger-num"><span class="count-up" data-target="968" data-decimals="0">0</span></div>
               <div class="ledger-label">Instagram Community (@collin_b17)</div>
             </div>
             <div class="ledger-cell">
@@ -1643,12 +1779,14 @@
               <div class="ledger-label">Canada · CALEL AI Builder</div>
             </div>
           </div>
-          <div class="source-note hero-anim-4">VERIFIED: INSTAGRAM PROFESSIONAL DASHBOARD (@COLLIN_B17) · TORONTO, CANADA.</div>
+          <div class="source-note hero-anim-4">LATEST CREATOR STATS · @COLLIN_B17 · TORONTO, CANADA.</div>
 
           <div class="hero-actions hero-anim-4">
             <a class="btn burst-btn" href="mailto:collinslinus16@gmail.com?subject=Brand%20Collab%20Inquiry%20for%20Collin">Start a Campaign</a>
             <a class="btn btn-light" href="https://www.instagram.com/collin_b17" target="_blank" rel="noopener">Instagram @collin_b17</a>
             <a class="btn btn-light" href="https://github.com/collinslinus16" target="_blank" rel="noopener">GitHub</a>
+            <a class="btn btn-light resume-hero-link" href="resume.pdf" target="_blank" rel="noopener" aria-label="View Collin's résumé in a new tab">View Résumé</a>
+            <a class="btn resume-hero-download" href="resume.pdf" download="Collin-Linus-Bachwa-Resume.pdf" aria-label="Download Collin's résumé as a PDF">Download PDF ↓</a>
           </div>
         </div>
 
@@ -1679,14 +1817,14 @@
     <!-- MARQUEE 1 -->
     <div class="marquee-strip">
       <div class="marquee-track">
-        <span>16,507 IG VIEWS</span><span class="star">✶</span>
+        <span>17,500 IG VIEWS</span><span class="star">✶</span>
         <span>COMPUTER SYSTEMS T141</span><span class="star">✶</span>
         <span>CALEL AI</span><span class="star">✶</span>
         <span>ON-CAMERA STORYTELLING</span><span class="star">✶</span>
         <span>BASKETBALL</span><span class="star">✶</span>
         <span>MOVIES &amp; LIBRARY</span><span class="star">✶</span>
         <span>TORONTO, CANADA</span><span class="star">✶</span>
-        <span>16,507 IG VIEWS</span><span class="star">✶</span>
+        <span>17,500 IG VIEWS</span><span class="star">✶</span>
         <span>COMPUTER SYSTEMS T141</span><span class="star">✶</span>
         <span>CALEL AI</span><span class="star">✶</span>
         <span>ON-CAMERA STORYTELLING</span><span class="star">✶</span>
@@ -1934,9 +2072,9 @@
 
           <div class="card" style="background: var(--bg-card); display: flex; flex-direction: column; justify-content: center;">
             <span class="pill">Discovery Multiplier</span>
-            <h3 style="font-size: 46px; color: var(--rust);">17.0x</h3>
+            <h3 style="font-size: 46px; color: var(--rust);">18.1x</h3>
             <p style="font-size: 14px; margin-bottom: 12px;">
-              <strong>16,507 views</strong> in 30 days on a <strong>971-follower</strong> account—with top posts
+              <strong>17,500 views</strong> in 30 days on a <strong>968-follower</strong> account—with top posts
               reaching <strong>4,899 views</strong>.
             </p>
             <div style="font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--muted);">
@@ -2013,6 +2151,36 @@
           </div>
         </div>
 
+        <!-- BRANDS & CREATIVE PARTNERSHIPS -->
+        <div class="collab-wall" aria-labelledby="collab-title">
+          <div class="collab-head">
+            <div>
+              <div class="sec-tag" style="color:#e99a78;">THE PEOPLE I'M BUILDING WITH</div>
+              <h3 id="collab-title">BRANDS I'VE <span>CONNECTED WITH.</span></h3>
+            </div>
+            <p class="collab-intro">Good partnerships turn ideas into stories people remember. Here’s a featured brand collaboration from my creator journey.</p>
+          </div>
+          <article class="collab-card">
+            <div>
+              <div class="collab-brandline">
+                <div class="seamly-mark" aria-hidden="true">s.</div>
+                <div class="seamly-word">seamly</div>
+              </div>
+              <span class="collab-status">Selected Brand Ambassador</span>
+              <h4>Creating stories that connect.</h4>
+              <p>Part of the Seamly ambassador community — bringing creative ideas to life through social content and storytelling.</p>
+              <a class="collab-link" href="https://seamly.art/" target="_blank" rel="noopener noreferrer">Explore Seamly ↗</a>
+            </div>
+            <div class="collab-visual" aria-label="Collin's Seamly ambassador partnership card">
+              <div class="visual-kicker">Creator partnership</div>
+              <div class="visual-number">01</div>
+              <div class="visual-label">Selected ambassador</div>
+              <div class="visual-location">TORONTO, CANADA · SEAMLY.ART</div>
+            </div>
+          </article>
+          <div class="collab-foot"><span>01 / Featured partnership</span><span>More stories. More collaborations. More to come.</span></div>
+        </div>
+
         <!-- INTERACTIVE CAMPAIGN VIBE SELECTOR -->
         <div class="brief-box">
           <div class="sec-tag">Interactive Brief Builder</div>
@@ -2059,6 +2227,38 @@
 
     <!-- 07 ORIGINAL FINALE -->
     <div class="container">
+      <!-- 07 RÉSUMÉ -->
+      <section id="resume" class="resume-section reveal">
+        <div class="sec-tag">07 · Résumé</div>
+        <div class="resume-card">
+          <div class="resume-copy">
+            <div class="resume-kicker">A closer look at the person behind the work</div>
+            <h2>EXPERIENCE.<br><span class="script">Skills. Direction.</span></h2>
+            <p>Explore my résumé for a snapshot of my education, technical foundations, work experience, leadership, and volunteer experience. View it online or keep a PDF copy for later.</p>
+            <div class="resume-actions">
+              <a class="btn resume-view" href="resume.pdf" target="_blank" rel="noopener" aria-label="View résumé PDF in a new tab">View Résumé <span aria-hidden="true">↗</span></a>
+              <a class="btn btn-light resume-download" href="resume.pdf" download="Collin-Linus-Bachwa-Resume.pdf" aria-label="Download résumé PDF">Download Résumé <span aria-hidden="true">↓</span></a>
+            </div>
+            <div class="resume-meta">PDF DOCUMENT <span>·</span> 2 PAGES <span>·</span> UPDATED PORTFOLIO COPY</div>
+          </div>
+          <div class="resume-preview" aria-hidden="true">
+            <div class="resume-paper">
+              <div class="resume-paper-top">COLLINS LINUS BACHWA</div>
+              <div class="resume-paper-sub">TORONTO, ON · COMPUTER SYSTEMS TECHNICIAN</div>
+              <div class="resume-paper-rule"></div>
+              <div class="resume-paper-label">PROFESSIONAL SUMMARY</div>
+              <div class="resume-paper-lines"><i></i><i></i><i></i><i></i></div>
+              <div class="resume-paper-label">CORE SKILLS</div>
+              <div class="resume-paper-skills"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="resume-paper-label">EDUCATION &amp; EXPERIENCE</div>
+              <div class="resume-paper-lines"><i></i><i></i><i></i></div>
+              <div class="resume-paper-footer">RESUME · 01 / 02</div>
+            </div>
+            <div class="resume-file-stamp">PDF<br><strong>CV</strong></div>
+          </div>
+        </div>
+      </section>
+
       <section id="contact" class="final-contact reveal" style="border-bottom: none;">
         <div class="sec-tag">07 · Your Move</div>
         <div class="giant-stack">
@@ -2305,5 +2505,31 @@
       });
     });
   </script>
+
+  <script>
+    (() => {
+      const root = document.documentElement;
+      const button = document.getElementById('theme-toggle');
+      const metaTheme = document.getElementById('page-theme-color');
+      if (!button) return;
+      const label = button.querySelector('.theme-label');
+      const icon = button.querySelector('.theme-icon');
+      const syncThemeControl = () => {
+        const dark = root.classList.contains('theme-dark');
+        button.setAttribute('aria-pressed', String(dark));
+        button.setAttribute('aria-label', dark ? 'Switch to original light theme' : 'Switch to dark high-contrast theme');
+        label.textContent = dark ? 'Light mode' : 'Dark mode';
+        icon.textContent = dark ? '☼' : '◐';
+        if (metaTheme) metaTheme.setAttribute('content', dark ? '#070B12' : '#f3ece0');
+      };
+      button.addEventListener('click', () => {
+        const dark = root.classList.toggle('theme-dark');
+        try { localStorage.setItem('collin-portfolio-theme', dark ? 'dark' : 'light'); } catch (_) {}
+        syncThemeControl();
+      });
+      syncThemeControl();
+    })();
+  </script>
+
 </body>
 </html>
