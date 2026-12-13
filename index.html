@@ -242,6 +242,21 @@
       inset: 0;
       background: linear-gradient(145deg, transparent 55%, rgba(216,255,56,.12));
     }
+    .journey-caption {
+      position: absolute;
+      z-index: 3;
+      top: 27%;
+      right: clamp(20px,4vw,58px);
+      display: grid;
+      justify-items: end;
+      gap: 7px;
+      color: var(--ink);
+      text-align: right;
+      pointer-events: none;
+      mix-blend-mode: multiply;
+    }
+    .journey-caption span { font: 9px monospace; letter-spacing: .14em; }
+    .journey-caption strong { font-size: clamp(22px,3vw,38px); line-height: .95; letter-spacing: -.07em; }
     .availability {
       position: absolute;
       z-index: 3;
@@ -513,6 +528,7 @@
       .orbit-link { position: absolute; right: 20px; bottom: 34px; width: 82px; height: 82px; }
       .hero-lede { max-width: calc(100% - 96px); font-size: 14px; }
       .hero-visual { height: 52svh; }
+      .journey-caption { top: 18px; right: 20px; }
       .webgl-fallback { top: 54svh; right: 5vw; width: 56vw; }
       .section { padding: 82px 20px; }
       .heading { margin-bottom: 38px; }
@@ -576,6 +592,10 @@
         </div>
       </div>
       <div class="hero-visual">
+        <div class="journey-caption" aria-live="polite" aria-atomic="true">
+          <span id="journey-label">01 / LAND</span>
+          <strong id="journey-title">CALEL AI</strong>
+        </div>
         <div class="availability"><i></i> Available for campaigns</div>
       </div>
     </section>

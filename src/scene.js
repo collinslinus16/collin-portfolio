@@ -7,6 +7,12 @@ const MOODS = {
   seamly: new THREE.Color('#81d5ce')
 };
 
+const JOURNEYS = {
+  calel: 0,
+  creator: 0.52,
+  seamly: 1
+};
+
 export class PortfolioScene {
   constructor(canvas, { reducedMotion = false } = {}) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -23,9 +29,12 @@ export class PortfolioScene {
       uPointer: { value: new THREE.Vector2() },
       uPointerSpeed: { value: 0 },
       uScroll: { value: 0 },
+      uJourney: { value: 0 },
       uMoodColor: { value: MOODS.calel.clone() }
     };
     this.moodTarget = MOODS.calel.clone();
+    this.journey = 0;
+    this.journeyTarget = 0;
 
     const sphere = new THREE.SphereGeometry(1.45, 96, 72);
     const material = new THREE.ShaderMaterial({
@@ -49,6 +58,8 @@ export class PortfolioScene {
 
     this.points = this.#createParticleField();
     this.scene.add(this.points);
+    this.particleLandColor = new THREE.Color('#6f9187');
+    this.particleWaterColor = new THREE.Color('#72d6cf');
     this.reducedMotion = reducedMotion;
     this.resize();
   }
@@ -80,6 +91,8 @@ export class PortfolioScene {
   setProject(project) {
     const color = MOODS[project];
     if (color) this.moodTarget.copy(color);
+    const journey = JOURNEYS[project];
+    if (journey !== undefined) this.journeyTarget = journey;
     this.activeProject = project;
   }
 
@@ -106,6 +119,8 @@ export class PortfolioScene {
     this.uniforms.uPointerSpeed.value = Math.min(interaction.pointerVelocity.length() * 0.16, 1);
     this.uniforms.uScroll.value = scroll;
     this.uniforms.uMoodColor.value.lerp(this.moodTarget, 1 - Math.exp(-delta * 3.5));
+    this.journey += (this.journeyTarget - this.journey) * (1 - Math.exp(-delta * 1.8));
+    this.uniforms.uJourney.value = this.journey;
 
     const focus = Math.max(0, Math.min(1, (scroll - 0.12) / 0.26));
     const mobile = window.innerWidth < 681;
@@ -118,14 +133,19 @@ export class PortfolioScene {
     const focusY = THREE.MathUtils.lerp(heroY, 0, focus);
     this.focalObject.position.y = focusY + Math.sin(elapsed * (this.reducedMotion ? 0 : 0.65)) * 0.07 + interaction.pointer.y * 0.16;
     this.ring.position.y = this.focalObject.position.y;
-    this.focalObject.rotation.x = interaction.pointer.y * 0.22 + scroll * 0.35;
+    this.focalObject.rotation.x = interaction.pointer.y * 0.22 + scroll * 0.35 + this.journey * 0.16;
     this.focalObject.rotation.y += delta * (this.reducedMotion ? 0 : 0.22) + interaction.pointer.x * delta * 0.35;
-    this.ring.rotation.z += delta * (this.reducedMotion ? 0 : 0.08) + interaction.scrollVelocity * delta * 0.04;
+    this.ring.rotation.z += delta * (this.reducedMotion ? 0 : 0.08 + this.journey * 0.14) + interaction.scrollVelocity * delta * 0.04;
+    this.ring.material.opacity = 0.6 * (1 - this.journey * 0.72);
+    this.ring.scale.setScalar((mobile ? 0.78 : 1) * (1 + this.journey * 0.12));
     this.points.rotation.y = elapsed * (this.reducedMotion ? 0 : 0.018) + scroll * 0.28;
-    this.camera.position.y = -interaction.pointer.y * 0.08;
-    this.camera.position.x = interaction.pointer.x * 0.09;
-    this.camera.position.z = 8 - focus * 0.45;
-    this.camera.lookAt(0, 0, 0);
+    this.points.rotation.x = this.journey * 0.18;
+    this.points.scale.setScalar(1 + this.journey * 0.2);
+    this.points.material.color.lerpColors(this.particleLandColor, this.particleWaterColor, this.journey);
+    this.camera.position.y = -interaction.pointer.y * 0.08 - this.journey * 0.28;
+    this.camera.position.x = interaction.pointer.x * 0.09 + this.journey * 0.14;
+    this.camera.position.z = 8 - focus * 0.45 - this.journey * 0.38;
+    this.camera.lookAt(0, -this.journey * 0.12, 0);
   }
 
   render() {
