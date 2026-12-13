@@ -2,9 +2,9 @@ import * as THREE from '../vendor/three.module.js';
 import { fragmentShader, vertexShader } from './shaders.js';
 
 const MOODS = {
-  calel: new THREE.Color('#d8ff38'),
-  creator: new THREE.Color('#ff5533'),
-  seamly: new THREE.Color('#8fc8ff')
+  calel: new THREE.Color('#bfd89c'),
+  creator: new THREE.Color('#d99a70'),
+  seamly: new THREE.Color('#81d5ce')
 };
 
 export class PortfolioScene {
@@ -41,7 +41,7 @@ export class PortfolioScene {
 
     this.ring = new THREE.Mesh(
       new THREE.TorusGeometry(1.85, 0.012, 8, 160),
-      new THREE.MeshBasicMaterial({ color: '#ff5533', transparent: true, opacity: 0.6 })
+      new THREE.MeshBasicMaterial({ color: '#8cc9bd', transparent: true, opacity: 0.6 })
     );
     this.ring.position.copy(this.focalObject.position);
     this.ring.rotation.set(0.8, 0.25, -0.3);
@@ -69,7 +69,7 @@ export class PortfolioScene {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     return new THREE.Points(geometry, new THREE.PointsMaterial({
-      color: '#6f755d',
+      color: '#6f9187',
       size: 0.018,
       transparent: true,
       opacity: 0.65,
