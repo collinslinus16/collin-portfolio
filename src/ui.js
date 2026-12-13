@@ -163,6 +163,10 @@ export class PortfolioUI {
       control.setAttribute('aria-pressed', String(control.dataset.project === project));
     });
     if (!open) return;
+    if (project === 'calel') {
+      window.location.assign('/calel/');
+      return;
+    }
 
     this.lastFocused = document.activeElement;
     document.querySelector('#drawer-index').textContent = details.index;

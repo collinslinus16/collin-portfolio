@@ -10,6 +10,8 @@ npm start
 
 Open `http://localhost:4173`. Run `npm test` to check the JavaScript modules.
 
+The CALEL AI v0.2 workspace is served at `http://localhost:4173/calel/`. Open it from the CALEL portfolio card or directly through that route. API keys and production secrets remain in `calel/.env`, which is ignored by Git.
+
 ## Structure
 
 - `src/scene.js` creates the focal 3D scene and animates the camera and particle field through the land-to-water project journey.
