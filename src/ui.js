@@ -3,8 +3,10 @@ const PROJECTS = {
     index: '01 / AI builder work',
     title: 'CALEL AI',
     summary: 'An AI project Collin identifies as part of his builder work. This portfolio presents it as an interactive project state, not as the product itself.',
+    liveUrl: 'https://collin-portfolio-calel.onrender.com/calel/',
+    liveLabel: 'Launch CALEL AI ↗',
     facts: [
-      ['What is public', 'The portfolio describes Collin as a CALEL AI creator. A CALEL source repository, API specification, and architecture document are not linked here.'],
+      ['What is public', 'The portfolio describes Collin as a CALEL AI creator. Launch the hosted CALEL AI web app here; if it is sleeping on Render, it may take a moment to wake. A CALEL source repository, API specification, and architecture document are not linked here.'],
       ['What this page builds', 'A Three.js scene with a custom GLSL focal object, pointer and scroll response, selectable project moods, and an accessible case-study drawer.'],
       ['Architecture notes', 'The visible interactive experience is implemented in this repository. No model provider, backend, or production AI capability is claimed without public implementation details.']
     ],
@@ -164,6 +166,15 @@ export class PortfolioUI {
       article.append(title, paragraph);
       return article;
     }));
+    if (details.liveUrl) {
+      const launchLink = document.createElement('a');
+      launchLink.className = 'drawer-launch-link';
+      launchLink.href = details.liveUrl;
+      launchLink.target = '_blank';
+      launchLink.rel = 'noopener noreferrer';
+      launchLink.textContent = details.liveLabel;
+      facts.append(launchLink);
+    }
     this.drawer.classList.add('open');
     this.backdrop.classList.add('open');
     this.drawer.setAttribute('aria-hidden', 'false');
