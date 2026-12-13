@@ -2,11 +2,11 @@
   "name": "collin-portfolio",
   "version": "1.0.0",
   "description": "",
-  "main": "main.js",
+  "main": "src/main.js",
   "type": "module",
   "scripts": {
     "start": "python3 -m http.server 4173",
-    "test": "node --check main.js"
+    "test": "node --check src/main.js && node --check src/scene.js && node --check src/interaction.js && node --check src/ui.js && node --check src/shaders.js"
   },
   "repository": {
     "type": "git",
@@ -18,8 +18,5 @@
   "bugs": {
     "url": "https://github.com/collinslinus16/collin-portfolio/issues"
   },
-  "homepage": "https://github.com/collinslinus16/collin-portfolio#readme",
-  "dependencies": {
-    "three": "0.166.1"
-  }
+  "homepage": "https://github.com/collinslinus16/collin-portfolio#readme"
 }

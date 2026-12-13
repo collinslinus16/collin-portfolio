@@ -40,6 +40,27 @@
       z-index: 0;
       pointer-events: none;
     }
+    .webgl-fallback {
+      display: none;
+      position: fixed;
+      z-index: 0;
+      top: 16vh;
+      right: 7vw;
+      width: min(32vw, 430px);
+      aspect-ratio: 1;
+      border-radius: 48% 52% 60% 40% / 43% 46% 54% 57%;
+      background:
+        radial-gradient(circle at 34% 31%, rgba(216,255,56,.86), transparent 3%),
+        radial-gradient(ellipse at 38% 35%, #33392a 0 17%, transparent 57%),
+        radial-gradient(ellipse at 65% 69%, rgba(255,85,51,.74), transparent 12%),
+        radial-gradient(ellipse at 45% 45%, #171914 0 38%, #292b23 65%, transparent 69%);
+      box-shadow: inset -26px -18px 48px rgba(0,0,0,.4), 0 0 70px rgba(216,255,56,.08);
+      animation: fallback-float 8s ease-in-out infinite;
+      pointer-events: none;
+    }
+    html.no-webgl .webgl-fallback { display: block; }
+    @keyframes fallback-float { 50% { transform: translateY(-14px) rotate(5deg); } }
+    html.no-webgl #webgl { display: none; }
     .grain {
       position: fixed;
       inset: 0;
@@ -204,7 +225,7 @@
     }
     .orbit-link:hover { transform: scale(1.08) rotate(-8deg); background: var(--orange); }
 
-    .hero-visual { position: relative; background: #20211d; overflow: hidden; }
+    .hero-visual { position: relative; background: transparent; overflow: hidden; }
     .hero-visual img {
       width: 100%;
       height: 100%;
@@ -229,13 +250,13 @@
       display: flex;
       align-items: center;
       gap: 8px;
-      color: #fff;
+      color: var(--ink);
       font-family: monospace;
       font-size: 9px;
       letter-spacing: .12em;
       text-transform: uppercase;
     }
-    .availability i { width: 7px; height: 7px; border-radius: 50%; background: var(--acid); box-shadow: 0 0 14px var(--acid); }
+    .availability i { width: 7px; height: 7px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 14px rgba(255,85,51,.5); }
 
     .ticker {
       height: 44px;
@@ -282,9 +303,39 @@
       color: #fff;
       text-decoration: none;
     }
+    button.project {
+      width: 100%;
+      padding: 0;
+      border: 0;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
     .project img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .8s cubic-bezier(.16,1,.3,1); }
     .project::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(10,10,8,.88), transparent 58%); }
     .project:hover img { transform: scale(1.05); }
+    .project-art {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 48%, rgba(216,255,56,.22), transparent 25%),
+        radial-gradient(ellipse at 50% 50%, #303527 0, #181a15 47%, #0c0d0a 100%);
+    }
+    .calel-orbit {
+      position: absolute;
+      width: 52%;
+      aspect-ratio: 1;
+      border: 1px solid rgba(216,255,56,.6);
+      border-radius: 50%;
+      box-shadow: 0 0 50px rgba(216,255,56,.13), inset 0 0 50px rgba(216,255,56,.08);
+      transform: rotateX(68deg) rotate(-24deg);
+    }
+    .calel-title { position: relative; z-index: 1; display: flex; align-items: baseline; gap: .12em; font-size: clamp(42px,8vw,106px); font-weight: 900; letter-spacing: -.09em; color: var(--paper); }
+    .calel-title em { color: var(--acid); font-size: .48em; font-style: normal; letter-spacing: -.04em; }
+    .calel-foot { position: absolute; left: 30px; top: 28px; color: rgba(255,255,255,.62); font: 9px monospace; letter-spacing: .16em; }
     .project-meta {
       position: absolute;
       z-index: 2;
@@ -300,10 +351,73 @@
     .project-meta h3 { margin: 0; max-width: 500px; font-size: clamp(34px,4vw,58px); line-height: .92; letter-spacing: -.06em; }
     .project-arrow { width: 52px; height: 52px; flex: 0 0 auto; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.55); border-radius: 50%; transition: .3s; }
     .project:hover .project-arrow { background: var(--acid); color: var(--ink); border-color: var(--acid); transform: rotate(45deg); }
+    .project-switcher { display: flex; flex-wrap: wrap; gap: 9px; margin: -42px 0 28px; }
+    .project-switcher button {
+      min-height: 38px;
+      padding: 0 14px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--ink);
+      font: 800 10px/1 Arial, sans-serif;
+      letter-spacing: .09em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background .25s, color .25s, border-color .25s;
+    }
+    .project-switcher button[aria-pressed="true"], .project-switcher button:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+    .project[aria-pressed="true"] { outline: 2px solid var(--orange); outline-offset: 4px; }
+    .drawer-backdrop {
+      position: fixed;
+      z-index: 110;
+      inset: 0;
+      background: rgba(12,13,11,.48);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity .35s, visibility .35s;
+    }
+    .drawer-backdrop.open { opacity: 1; visibility: visible; }
+    .project-drawer {
+      position: fixed;
+      z-index: 111;
+      top: 0;
+      right: 0;
+      width: min(560px, 100%);
+      height: 100dvh;
+      overflow-y: auto;
+      padding: clamp(26px,5vw,58px);
+      background: var(--paper);
+      transform: translateX(102%);
+      transition: transform .55s cubic-bezier(.16,1,.3,1);
+      box-shadow: -20px 0 80px rgba(0,0,0,.18);
+    }
+    .project-drawer.open { transform: translateX(0); }
+    .drawer-top { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+    .drawer-close {
+      width: 42px;
+      height: 42px;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      background: transparent;
+      color: var(--ink);
+      font-size: 22px;
+      cursor: pointer;
+    }
+    .project-drawer h2 { margin: 56px 0 18px; font-size: clamp(42px,8vw,72px); line-height: .9; letter-spacing: -.07em; }
+    .drawer-summary { color: var(--muted); line-height: 1.7; }
+    .drawer-facts { margin-top: 40px; border-top: 1px solid var(--line); }
+    .drawer-fact { padding: 20px 0; border-bottom: 1px solid var(--line); }
+    .drawer-fact h3 { margin: 0 0 8px; font-family: monospace; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
+    .drawer-fact p { margin: 0; color: var(--muted); line-height: 1.6; font-size: 14px; }
+    .drawer-note { margin-top: 26px; padding: 16px; background: var(--acid); font-size: 12px; line-height: 1.55; }
+    html.drawer-open, html.drawer-open body { overflow: hidden; }
+    .webgl-status { position: fixed; z-index: 2; right: 20px; bottom: 20px; display: none; color: var(--muted); font: 9px monospace; letter-spacing: .08em; text-transform: uppercase; }
+    html.no-webgl .webgl-status { display: block; }
 
     .dark { background: var(--ink); color: var(--paper); }
     .dark-inner { max-width: 1440px; margin: 0 auto; padding: clamp(90px,10vw,150px) clamp(20px,5vw,72px); }
-    .story { display: grid; grid-template-columns: 42% 58%; align-items: center; gap: clamp(30px,7vw,100px); }
+    .story { display: grid; grid-template-columns: minmax(0,.42fr) minmax(0,.58fr); align-items: center; gap: clamp(30px,7vw,100px); }
+    .story-copy { min-width: 0; }
     .story-image { position: relative; height: 660px; overflow: hidden; }
     .story-image img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(100%); }
     .story-copy h2 { margin: 24px 0 32px; max-width: 760px; font-size: clamp(52px,6.5vw,92px); line-height: .88; letter-spacing: -.07em; }
@@ -337,7 +451,7 @@
     .partner-copy { display: flex; flex-direction: column; justify-content: space-between; padding: clamp(32px,5vw,64px); }
     .partner-copy h3 { margin: 18px 0; font-size: clamp(44px,6vw,82px); line-height: .88; letter-spacing: -.07em; }
     .partner-copy p { max-width: 520px; color: var(--muted); line-height: 1.7; }
-    .text-link { margin-top: 18px; text-decoration: none; font-size: 11px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; }
+    .text-link { margin-top: 18px; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; text-decoration: none; font: 900 11px/1.5 Arial, sans-serif; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
     .text-link::after { content: " ↗"; font-size: 16px; }
     .partner-art { display: grid; place-items: center; background: #c7b9a3; overflow: hidden; }
     .partner-art img { width: 55%; height: 78%; object-fit: cover; filter: grayscale(100%); transform: rotate(-5deg); border: 12px solid var(--paper); box-shadow: 18px 18px 0 rgba(17,17,15,.16); }
@@ -372,7 +486,8 @@
       .menu-btn::before { top: 18px; } .menu-btn::after { top: 24px; }
       .nav.open .menu-btn::before { top: 21px; transform: rotate(45deg); }
       .nav.open .menu-btn::after { top: 21px; transform: rotate(-45deg); }
-      .nav.open .nav-links { display: flex; position: fixed; inset: 64px 0 0; flex-direction: column; align-items: flex-start; justify-content: center; gap: 22px; padding: 8vw; background: var(--paper); }
+      .nav.open.scrolled { background: var(--paper); backdrop-filter: none; }
+      .nav.open .nav-links { display: flex; position: fixed; z-index: 69; inset: 64px 0 0; flex-direction: column; align-items: flex-start; justify-content: center; gap: 22px; padding: 8vw; background: var(--paper); }
       .nav.open .nav-links a { font-size: 42px; letter-spacing: -.04em; text-transform: none; }
       .hero { grid-template-columns: 56% 44%; }
       .hero-copy { padding-left: 38px; }
@@ -398,6 +513,7 @@
       .orbit-link { position: absolute; right: 20px; bottom: 34px; width: 82px; height: 82px; }
       .hero-lede { max-width: calc(100% - 96px); font-size: 14px; }
       .hero-visual { height: 52svh; }
+      .webgl-fallback { top: 54svh; right: 5vw; width: 56vw; }
       .section { padding: 82px 20px; }
       .heading { margin-bottom: 38px; }
       .heading h2 { font-size: 52px; }
@@ -431,7 +547,9 @@
 </head>
 <body>
   <div class="loader" id="loader"><div class="loader-word">Loading portfolio</div><div class="loader-count" id="loader-count">000</div></div>
-  <canvas id="webgl"></canvas>
+  <canvas id="webgl" aria-hidden="true"></canvas>
+  <div class="webgl-fallback" aria-hidden="true"></div>
+  <div class="webgl-status" id="webgl-status" aria-live="polite"></div>
   <div class="grain"></div>
   <div class="cursor" id="cursor"></div>
 
@@ -444,7 +562,7 @@
       <a class="magnetic" href="#resume">Résumé</a>
       <a class="talk magnetic" href="mailto:collinslinus16@gmail.com?subject=Brand%20Partnership%20with%20Collin">Let’s talk</a>
     </nav>
-    <button class="menu-btn" id="menu-btn" type="button" aria-label="Open menu"></button>
+    <button class="menu-btn" id="menu-btn" type="button" aria-label="Open menu" aria-expanded="false"></button>
   </header>
 
   <main>
@@ -458,38 +576,41 @@
         </div>
       </div>
       <div class="hero-visual">
-        <img src="Picsart_26-09-03_20-03-09-849.jpg" alt="Portrait of Collin">
         <div class="availability"><i></i> Available for campaigns</div>
       </div>
     </section>
 
     <div class="ticker"><div class="ticker-track">
       <span>Tech &amp; AI</span><span>On-camera storytelling</span><span>Product launches</span><span>Web development</span><span>Toronto, Canada</span><span>33.5K views</span>
-      <span>Tech &amp; AI</span><span>On-camera storytelling</span><span>Product launches</span><span>Web development</span><span>Toronto, Canada</span><span>33.5K views</span>
     </div></div>
 
     <section class="section" id="work">
       <div class="heading reveal"><div class="section-index">Selected work · 01</div><h2>Ideas made<br><em>visible.</em></h2></div>
+      <div class="project-switcher reveal" role="group" aria-label="Select a project to change the 3D scene">
+        <button type="button" data-project="calel" aria-pressed="true">CALEL AI</button>
+        <button type="button" data-project="creator" aria-pressed="false">Creator stories</button>
+        <button type="button" data-project="seamly" aria-pressed="false">Seamly</button>
+      </div>
       <div class="project-grid">
-        <a class="project reveal magnetic" href="https://github.com/collinslinus16" target="_blank" rel="noopener">
-          <img src="file_00000000a02482439587a25dc36a86ac.png" alt="Creative technology project">
+        <button class="project reveal magnetic" type="button" data-project="calel" aria-pressed="true" aria-label="Open CALEL AI project details">
+          <div class="project-art" aria-hidden="true"><span class="calel-orbit"></span><span class="calel-foot">LEARNING · SYSTEMS · IDEAS</span><span class="calel-title">CALEL<em>AI</em></span></div>
           <div class="project-meta"><div><span>Project · CALEL AI</span><h3>Artificial intelligence with a human side</h3></div><div class="project-arrow">↗</div></div>
-        </a>
-        <a class="project reveal magnetic" href="https://www.instagram.com/collin_b17" target="_blank" rel="noopener">
-          <img src="20260903_102755.jpg" alt="Collin in front of the camera">
+        </button>
+        <button class="project reveal magnetic" type="button" data-project="creator" aria-pressed="false" aria-label="Open creator stories details">
+          <img src="assets/images/collin-frame-2.webp" alt="">
           <div class="project-meta"><div><span>Creator · Instagram</span><h3>Stories for the feed</h3></div><div class="project-arrow">↗</div></div>
-        </a>
+        </button>
       </div>
     </section>
 
     <section class="dark" id="about">
       <div class="dark-inner">
         <div class="story">
-          <div class="story-image reveal"><img src="20261117_074839.jpg" alt="Portrait of Collin"></div>
+          <div class="story-image reveal"><img src="assets/images/collin-frame-2.webp" alt="Portrait of Collin"></div>
           <div class="story-copy reveal">
             <div class="section-index">About · 02</div>
             <h2>Two worlds.<br>One <em>point of view.</em></h2>
-            <p>I’m a Computer Systems Technician student at George Brown College, building technical skills while creating on-camera stories that feel natural, clear and memorable. My work sits between logic and expression — where systems become experiences and ideas become conversations.</p>
+            <p>I’m a Computer Systems Technician student at George Brown Polytechnic, building technical skills while creating on-camera stories that feel natural, clear and memorable. My work sits between logic and expression — where systems become experiences and ideas become conversations.</p>
             <div class="stats"><div class="stat"><strong>33.5K</strong><span>Views in 30 days</span></div><div class="stat"><strong>85%</strong><span>Audience 18–34</span></div><div class="stat"><strong>982</strong><span>Community</span></div></div>
           </div>
         </div>
@@ -504,18 +625,16 @@
         <article class="service magnetic"><span class="service-no">03 / 03</span><div><h3>Creative<br>collaboration</h3><p>A direct, thoughtful process from the first brief through final frames and launch.</p></div></article>
       </div>
       <div class="gallery">
-        <figure class="reveal"><img src="IMG_6882.jpg" alt="Collin portfolio frame"></figure>
-        <figure class="reveal"><img src="Picsart_26-09-02_16-06-04-762.jpg" alt="Collin portrait frame"></figure>
-        <figure class="reveal"><img src="20260903_102200.jpg" alt="Collin in Toronto"></figure>
-        <figure class="reveal"><img src="20260903_102755.jpg" alt="Collin creative frame"></figure>
+        <figure class="reveal"><img src="assets/images/collin-frame-1.webp" alt="Collin portfolio frame" loading="lazy"></figure>
+        <figure class="reveal"><img src="assets/images/collin-frame-2.webp" alt="Collin portrait frame" loading="lazy"></figure>
       </div>
     </section>
 
     <section class="section" id="resume">
       <div class="heading reveal"><div class="section-index">Partnership · 04</div><h2>Good work.<br><em>Good people.</em></h2></div>
       <article class="partner reveal">
-        <div class="partner-copy"><div><span class="section-index">Featured collaboration</span><h3>Seamly<br>Ambassador</h3><p>Selected to represent Seamly through creative ideas, social content and storytelling for the community.</p></div><a class="text-link magnetic" href="https://seamly.art/" target="_blank" rel="noopener">Visit Seamly</a></div>
-        <div class="partner-art"><img src="Picsart_26-09-03_20-03-09-849.jpg" alt="Seamly ambassador portrait"></div>
+        <div class="partner-copy"><div><span class="section-index">Featured collaboration</span><h3>Seamly<br>Ambassador</h3><p>Selected to represent Seamly through creative ideas, social content and storytelling for the community.</p></div><button class="text-link magnetic" type="button" data-project="seamly">Explore this collaboration</button></div>
+        <div class="partner-art"><img src="assets/images/collin-frame-1.webp" alt="Collin at a brand event" loading="lazy"></div>
       </article>
     </section>
 
@@ -527,6 +646,14 @@
   </main>
 
   <footer><div>© 2026 Collin Linus Bachwa · Toronto</div><div><a href="https://github.com/collinslinus16" target="_blank" rel="noopener">GitHub</a><a href="mailto:collinslinus16@gmail.com">Email</a></div></footer>
-  <script type="module" src="./main.js"></script>
+  <div class="drawer-backdrop" id="drawer-backdrop"></div>
+  <aside class="project-drawer" id="project-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" aria-hidden="true">
+    <div class="drawer-top"><span class="section-index" id="drawer-index">Project notes</span><button class="drawer-close" id="drawer-close" type="button" aria-label="Close project details">×</button></div>
+    <h2 id="drawer-title">CALEL AI</h2>
+    <p class="drawer-summary" id="drawer-summary"></p>
+    <div class="drawer-facts" id="drawer-facts"></div>
+    <p class="drawer-note" id="drawer-note"></p>
+  </aside>
+  <script type="module" src="./src/main.js"></script>
 </body>
 </html>
