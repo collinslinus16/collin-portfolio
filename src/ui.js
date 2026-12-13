@@ -1,15 +1,17 @@
 const PROJECTS = {
   calel: {
-    index: '01 / AI builder work',
+    index: '01 / Personal intelligence · v0.1',
     journeyLabel: '01 / LAND',
     title: 'CALEL AI',
-    summary: 'An AI project Collin identifies as part of his builder work. This portfolio presents it as an interactive project state, not as the product itself.',
+    summary: 'CALEL is a web-first personal intelligence assistant prototype. Version 0.1 is designed around a useful, private-by-default foundation—not unrestricted control of your computer.',
     facts: [
-      ['What is public', 'The portfolio describes Collin as a CALEL AI creator. A CALEL source repository, API specification, and architecture document are not linked here.'],
-      ['What this page builds', 'A Three.js scene with a custom GLSL focal object, pointer and scroll response, selectable project moods, and an accessible case-study drawer.'],
-      ['Architecture notes', 'The visible interactive experience is implemented in this repository. No model provider, backend, or production AI capability is claimed without public implementation details.']
+      ['Version 0.1 features', 'Responsive chat with browser-saved history; voice input with browser speech recognition; optional spoken answers; and memory the user explicitly adds. Safe tools cover arithmetic, current time and saved-memory lookup, with optional live web research.'],
+      ['Privacy by design', 'Chat history stays in browser local storage. User-managed memories are stored in data/memories.json on the computer. The API key stays on the local Node server; the configured AI provider receives conversation text and memory the user approved.'],
+      ['Provider and setup', 'Node.js 20.10+ and a modern browser. Configure an OpenAI-compatible chat endpoint, or an optional local tool-capable Ollama model. Optional Tavily credentials enable live search. The server binds to 127.0.0.1 by default; provider and search usage may cost extra.'],
+      ['Deliberately out of scope', 'This prototype does not control Windows, open desktop apps, read arbitrary files, send email, make purchases, run background tasks or support multiple accounts. Those require separate integrations, explicit permissions, authentication, user isolation and an audit trail.'],
+      ['Portfolio treatment', 'This repository presents the CALEL v0.1 product brief; its interactive 3D land-to-water scene is a portfolio visual, not the assistant application.']
     ],
-    note: 'Selecting CALEL AI changes the scene to its lime-lit state. Pointer position, pointer speed, and scroll progress drive the shader uniforms.'
+    note: 'Without an AI provider configured, the app stays in Preview mode and shows setup guidance—not a fabricated AI-generated answer.'
   },
   creator: {
     index: '02 / Creator work',

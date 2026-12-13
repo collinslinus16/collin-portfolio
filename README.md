@@ -20,4 +20,4 @@ Open `http://localhost:4173`. Run `npm test` to check the JavaScript modules.
 - `vendor/three.module.js` is the local Three.js r166 module, so the experience does not depend on a CDN.
 - `assets/images/` contains the compressed WebP photos used by the page.
 
-Project notes distinguish public facts from the interactive portfolio treatment; they do not claim undisclosed CALEL AI or Seamly implementation details.
+The CALEL case study presents the supplied version 0.1 product brief and its stated limitations. The portfolio's Three.js scene is a visual treatment, not the CALEL assistant application.
