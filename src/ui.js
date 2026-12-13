@@ -1,6 +1,7 @@
 const PROJECTS = {
   calel: {
     index: '01 / AI builder work',
+    journeyLabel: '01 / LAND',
     title: 'CALEL AI',
     summary: 'An AI project Collin identifies as part of his builder work. This portfolio presents it as an interactive project state, not as the product itself.',
     facts: [
@@ -12,6 +13,7 @@ const PROJECTS = {
   },
   creator: {
     index: '02 / Creator work',
+    journeyLabel: '02 / SHORE',
     title: 'Creator stories',
     summary: 'On-camera short-form storytelling built around expressive delivery, creator-led ideas, and making a product message easy to follow.',
     facts: [
@@ -23,6 +25,7 @@ const PROJECTS = {
   },
   seamly: {
     index: '03 / Brand collaboration',
+    journeyLabel: '03 / OPEN WATER',
     title: 'Seamly',
     summary: 'A featured brand-ambassador collaboration: bringing creative ideas to life through social content and storytelling for the Seamly community.',
     facts: [
@@ -43,6 +46,8 @@ export class PortfolioUI {
     this.drawer = document.querySelector('#project-drawer');
     this.backdrop = document.querySelector('#drawer-backdrop');
     this.closeButton = document.querySelector('#drawer-close');
+    this.journeyLabel = document.querySelector('#journey-label');
+    this.journeyTitle = document.querySelector('#journey-title');
     this.lastFocused = null;
     this.#setupTicker();
     this.#setupNavigation();
@@ -143,6 +148,15 @@ export class PortfolioUI {
     const details = PROJECTS[project];
     if (!details) return;
     this.onProjectChange(project);
+    this.journeyLabel.textContent = details.journeyLabel;
+    this.journeyTitle.textContent = details.title;
+    this.journeyTitle.getAnimations().forEach((animation) => animation.cancel());
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.journeyTitle.animate([
+        { opacity: 0, transform: 'translateY(0.35em)', filter: 'blur(8px)', clipPath: 'inset(0 0 100% 0)' },
+        { opacity: 1, transform: 'translateY(0)', filter: 'blur(0)', clipPath: 'inset(0)' }
+      ], { duration: 780, easing: 'cubic-bezier(.16,1,.3,1)' });
+    }
     document.querySelectorAll('[data-project]').forEach((control) => {
       control.setAttribute('aria-pressed', String(control.dataset.project === project));
     });
