@@ -550,7 +550,6 @@
     const navLinks = document.getElementById("nav-links");
     menuBtn.addEventListener("click", () => navLinks.classList.toggle("open"));
 
-    // Contact drawer
     const drawer = document.getElementById("drawer");
     const backdrop = document.getElementById("backdrop");
     const openDrawer = () => {
@@ -567,9 +566,16 @@
     document.getElementById("open-contact").addEventListener("click", openDrawer);
     document.getElementById("drawer-close").addEventListener("click", closeDrawer);
     backdrop.addEventListener("click", closeDrawer);
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") return closeDrawer();
+      if (drawer.classList.contains("open")) return;
+      const k = e.key.toLowerCase();
+      if (k === "w" || k === "arrowup") window.scrollBy({ top: -180, behavior: "smooth" });
+      if (k === "s" || k === "arrowdown") window.scrollBy({ top: 180, behavior: "smooth" });
+      if (k === "a" || k === "arrowleft") window.scrollBy({ top: -90, behavior: "smooth" });
+      if (k === "d" || k === "arrowright") window.scrollBy({ top: 90, behavior: "smooth" });
+    });
 
-    // Scroll-exit transforms + transcript swap + video scrub
     const hudLeft = document.getElementById("hud-left");
     const hudStack = document.getElementById("hud-stack");
     const transcriptCard = document.getElementById("transcript-card");
@@ -577,15 +583,10 @@
     const video = document.getElementById("bg-video");
     const isDesktop = () => window.matchMedia("(min-width: 961px) and (prefers-reduced-motion: no-preference)").matches;
 
-    let targetP = 0;
-    let smoothP = 0;
-
-    if (isDesktop()) {
-      video.addEventListener("canplay", () => {
-        video.classList.add("ready");
-        video.pause();
-      }, { once: true });
-    }
+    video.addEventListener("canplay", () => {
+      video.classList.add("ready");
+      video.play().catch(() => {});
+    }, { once: true });
 
     document.querySelectorAll("[data-jump]").forEach((link) => {
       link.addEventListener("click", (e) => {
@@ -599,35 +600,24 @@
 
     function readScroll() {
       const max = document.documentElement.scrollHeight - window.innerHeight;
-      targetP = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
-      drivePct.textContent = `SPIDERBALL // APPROACH ${Math.round(targetP * 100)}%`;
+      const p = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+      drivePct.textContent = `SPIDERBALL // APPROACH ${Math.round(p * 100)}%`;
 
       if (isDesktop()) {
-        hudLeft.style.transform = `translateX(${-targetP * 60}px)`;
-        hudLeft.style.opacity = `${Math.max(0, 1 - targetP * 1.2)}`;
+        hudLeft.style.transform = `translateX(${-p * 60}px)`;
+        hudLeft.style.opacity = `${Math.max(0, 1 - p * 1.2)}`;
 
-        hudStack.style.transform = `translateX(${targetP * 120}px)`;
-        hudStack.style.opacity = `${Math.max(0, 1 - targetP)}`;
-
-        transcriptCard.classList.toggle("visible", targetP > 0.75);
+        const showTranscript = p > 0.75;
+        hudStack.style.transform = `translateX(${p * 120}px)`;
+        hudStack.style.opacity = showTranscript ? "0" : `${Math.max(0, 1 - p * 1.15)}`;
+        hudStack.style.pointerEvents = showTranscript ? "none" : "auto";
+        transcriptCard.classList.toggle("visible", showTranscript);
       }
-    }
-
-    function tick() {
-      smoothP += (targetP - smoothP) * 0.08;
-      if (isDesktop() && video.readyState >= 2 && Number.isFinite(video.duration)) {
-        const nextTime = smoothP * video.duration;
-        if (Math.abs(video.currentTime - nextTime) > 0.02) {
-          video.currentTime = nextTime;
-        }
-      }
-      requestAnimationFrame(tick);
     }
 
     window.addEventListener("scroll", readScroll, { passive: true });
     window.addEventListener("resize", readScroll);
     readScroll();
-    requestAnimationFrame(tick);
   </script>
 </body>
 </html>
