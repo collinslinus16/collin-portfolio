@@ -1,6 +1,6 @@
 # Collin Linus Bachwa — Portfolio
 
-Static, GitHub Pages-compatible portfolio with a modular Three.js/WebGL scene.
+GitHub Pages currently serves the self-contained pyramid experience in `index.html`. The `src/` modules remain a separate modular Three.js/WebGL and test track.
 
 ## Run locally
 
