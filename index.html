@@ -3,572 +3,712 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#050608">
+  <meta name="theme-color" content="#07080c">
+  <meta name="description" content="Collin Linus Bachwa — Computer Systems Technician (T141), builder, and on-camera storyteller in Toronto.">
   <title>Collin Linus Bachwa — 2027 Portfolio</title>
   <style>
     :root {
-      --bg: #050608;
+      --bg: #07080c;
+      --surface: #0f1117;
+      --surface-glass: rgba(15, 17, 23, 0.86);
       --gold: #e5be52;
-      --gold-hi: #fff2be;
-      --line: rgba(229, 190, 82, 0.34);
-      --ink: #f6f3ea;
+      --gold-bright: #fff0b8;
+      --line: rgba(229, 190, 82, 0.28);
+      --text: #f5f2ea;
       --muted: #a9a497;
       --safe-top: env(safe-area-inset-top, 0px);
       --safe-bot: env(safe-area-inset-bottom, 0px);
     }
+
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body {
-      width: 100%; height: 100%;
-      overflow: hidden;
+    html { scroll-behavior: smooth; }
+    body {
       background: var(--bg);
-      color: var(--ink);
-      font-family: "Segoe UI", Arial, Helvetica, sans-serif;
-      touch-action: none;
-      -webkit-tap-highlight-color: transparent;
-    }
-    #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
-
-    /* Top Bar */
-    .topbar {
-      position: fixed; top: 0; left: 0; right: 0;
-      height: calc(52px + var(--safe-top));
-      padding: var(--safe-top) clamp(14px, 3vw, 28px) 0;
-      z-index: 30;
-      display: flex; align-items: center; justify-content: space-between;
-      background: rgba(8, 9, 12, 0.8);
-      border-bottom: 1px solid rgba(229, 190, 82, 0.24);
-      backdrop-filter: blur(12px);
-      font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase;
-    }
-    .brand { font-weight: 800; color: var(--ink); white-space: nowrap; }
-    .brand em { font-style: normal; color: var(--gold); }
-    .topbar-nav { display: flex; gap: 18px; align-items: center; }
-    .topbar-nav button {
-      background: none; border: 0; color: var(--ink);
-      font: inherit; letter-spacing: inherit; text-transform: inherit;
-      cursor: pointer; padding: 6px 2px; border-bottom: 1px solid transparent; transition: 0.2s;
-    }
-    .topbar-nav button.active, .topbar-nav button:hover { color: var(--gold); border-bottom-color: var(--gold); }
-    .topbar-links { display: flex; align-items: center; gap: 12px; }
-    .topbar-links a { color: var(--gold); text-decoration: none; font-weight: 700; }
-    .menu-btn {
-      display: none; width: 38px; height: 38px; border-radius: 50%;
-      border: 1px solid var(--line); background: rgba(15, 17, 23, 0.85);
-      color: var(--gold); font-size: 18px; cursor: pointer;
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      overflow-x: hidden;
+      line-height: 1.5;
     }
 
-    /* Corner Brackets */
-    .bracket { position: fixed; width: 22px; height: 22px; border-color: rgba(229, 190, 82, 0.5); z-index: 15; pointer-events: none; }
-    .tl { top: calc(62px + var(--safe-top)); left: 14px; border-top: 2px solid; border-left: 2px solid; }
-    .tr { top: calc(62px + var(--safe-top)); right: 14px; border-top: 2px solid; border-right: 2px solid; }
-    .bl { bottom: calc(40px + var(--safe-bot)); left: 14px; border-bottom: 2px solid; border-left: 2px solid; }
-    .br { bottom: calc(40px + var(--safe-bot)); right: 14px; border-bottom: 2px solid; border-right: 2px solid; }
-
-    /* Hero Overlay */
-    .hero {
-      position: fixed; left: clamp(18px, 4vw, 52px); top: clamp(74px, 21vh, 23vh);
-      z-index: 10; max-width: min(540px, calc(100vw - 36px)); pointer-events: none;
+    /* Ambient Starfield / Gold Dust Canvas */
+    #dust {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
     }
-    .hero h1 {
-      font-size: clamp(28px, 4.4vw, 58px); font-weight: 900;
-      letter-spacing: -0.03em; line-height: 0.98;
-      text-shadow: 0 10px 34px #000;
-    }
-    .hero .sub { margin-top: 8px; font-size: clamp(10px, 1.1vw, 12px); letter-spacing: 0.18em; color: var(--gold); font-weight: 700; }
-    .hero .q { margin-top: 6px; font-family: Georgia, serif; font-style: italic; font-size: clamp(12px, 1.2vw, 14px); color: rgba(246, 243, 234, 0.88); }
 
-    /* Floating Labels (desktop/tablet) */
-    .tag {
-      position: fixed; z-index: 12; transform: translate(-50%, -50%);
-      background: rgba(10, 12, 16, 0.84); border: 1px solid var(--line); color: var(--gold);
-      padding: 6px 11px; font-size: 10px; font-weight: 800; letter-spacing: 0.15em; text-transform: uppercase;
-      cursor: pointer; backdrop-filter: blur(8px); transition: 0.2s;
+    /* Fixed Navigation */
+    .nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 40;
+      height: calc(60px + var(--safe-top));
+      padding: var(--safe-top) clamp(16px, 4vw, 48px) 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(7, 8, 12, 0.82);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--line);
+    }
+    .brand {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--text);
+      text-decoration: none;
       white-space: nowrap;
     }
-    .tag:hover { border-color: var(--gold-hi); color: var(--gold-hi); transform: translate(-50%, -56%); }
+    .brand span { color: var(--gold); }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+    }
+    .nav-links a, .nav-links button {
+      background: none;
+      border: 0;
+      color: var(--muted);
+      text-decoration: none;
+      font: 700 10px/1 inherit;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: color 0.2s;
+    }
+    .nav-links a:hover, .nav-links button:hover { color: var(--gold); }
+    .menu-btn {
+      display: none;
+      width: 38px; height: 38px;
+      border-radius: 50%;
+      border: 1px solid var(--line);
+      background: rgba(15, 17, 23, 0.9);
+      color: var(--gold);
+      font-size: 18px;
+      cursor: pointer;
+    }
 
-    /* Quick Action Strip */
-    .quick-bar {
-      position: fixed; left: 50%; bottom: calc(44px + var(--safe-bot));
-      transform: translateX(-50%); z-index: 18;
-      display: flex; align-items: center; gap: 10px;
+    /* Hero Section */
+    .hero {
+      position: relative;
+      z-index: 1;
+      min-height: 100svh;
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      align-items: center;
+      gap: clamp(24px, 4vw, 64px);
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: calc(92px + var(--safe-top)) clamp(20px, 5vw, 64px) 64px;
+    }
+    .hero-copy { position: relative; z-index: 2; }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--gold);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      margin-bottom: 18px;
+    }
+    .eyebrow::before { content: ""; width: 28px; height: 1px; background: var(--gold); }
+    .hero h1 {
+      font-size: clamp(36px, 5.4vw, 72px);
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      line-height: 0.96;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+    .hero h1 span { color: var(--gold); }
+    .quote {
+      font-family: Georgia, serif;
+      font-style: italic;
+      font-size: clamp(15px, 1.4vw, 19px);
+      color: rgba(245, 242, 234, 0.86);
+      max-width: 480px;
+      margin-bottom: 22px;
+    }
+    .gpa-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
       padding: 8px 14px;
-      background: rgba(8, 9, 12, 0.84);
-      border: 1px solid rgba(229, 190, 82, 0.34);
-      backdrop-filter: blur(10px);
-      max-width: calc(100vw - 28px);
+      border: 1px solid var(--gold);
+      background: rgba(229, 190, 82, 0.08);
+      color: var(--gold-bright);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      margin-bottom: 28px;
+      cursor: pointer;
     }
-    .quick-bar .hint { text-align: center; }
-    .quick-bar strong { display: block; font-size: 10px; letter-spacing: 0.22em; color: var(--gold); }
-    .quick-bar span { font-size: 9px; letter-spacing: 0.12em; color: var(--muted); white-space: nowrap; }
-    .launch-mini {
-      padding: 8px 12px; background: var(--gold); color: #050608;
-      text-decoration: none; font-size: 9px; font-weight: 900; letter-spacing: 0.12em;
-      text-transform: uppercase; white-space: nowrap;
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
     }
-    .launch-mini:hover { background: var(--gold-hi); }
+    .btn-primary, .btn-outline {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0 20px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      text-decoration: none;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: transform 0.2s, background 0.2s, border-color 0.2s;
+    }
+    .btn-primary {
+      background: var(--gold);
+      color: #07080c;
+      border: 1px solid var(--gold);
+    }
+    .btn-primary:hover { transform: translateY(-2px); background: var(--gold-bright); }
+    .btn-outline {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--line);
+    }
+    .btn-outline:hover { border-color: var(--gold); color: var(--gold); }
 
-    /* Creator Vault Floating Cards */
-    .vault-stack {
-      position: fixed; right: clamp(18px, 6vw, 7%); top: 47%;
-      z-index: 12; display: flex; gap: 8px;
-      transform: perspective(900px) rotateY(-14deg) rotateX(6deg);
+    /* Interactive Layered SVG Desert Pyramid */
+    .pyramid-stage {
+      position: relative;
+      display: grid;
+      place-items: center;
+      transition: transform 0.18s ease-out;
+    }
+    .pyramid-svg {
+      width: 100%;
+      max-width: 560px;
+      height: auto;
+      filter: drop-shadow(0 28px 60px rgba(0, 0, 0, 0.85));
+    }
+    .capstone-glow {
+      animation: pulseGlow 3.6s ease-in-out infinite;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 0.72; }
+      50% { opacity: 1; }
+    }
+    .circuit-pulse {
+      stroke-dasharray: 12 18;
+      animation: flow 3.5s linear infinite;
+    }
+    @keyframes flow {
+      to { stroke-dashoffset: -60; }
+    }
+
+    /* Sections */
+    .section {
+      position: relative;
+      z-index: 1;
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: clamp(56px, 8vw, 96px) clamp(20px, 5vw, 64px);
+    }
+    .section-head {
+      margin-bottom: 32px;
+    }
+    .section-head .tag {
+      display: block;
+      color: var(--gold);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .section-head h2 {
+      font-size: clamp(28px, 3.8vw, 48px);
+      font-weight: 900;
+      letter-spacing: -0.02em;
+    }
+
+    /* Cards Grid */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+    .card {
+      background: var(--surface-glass);
+      border: 1px solid var(--line);
+      padding: clamp(20px, 3vw, 28px);
+      backdrop-filter: blur(12px);
+      transition: transform 0.22s ease, border-color 0.22s ease;
+    }
+    .card:hover {
+      border-color: var(--gold);
+      transform: translateY(-4px);
+    }
+    .card .meta {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      color: var(--gold);
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .card h3 {
+      font-size: 20px;
+      margin-bottom: 8px;
+    }
+    .card p {
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 16px;
+    }
+
+    /* Transcript List */
+    .transcript {
+      list-style: none;
+      display: grid;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .transcript li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(229, 190, 82, 0.2);
+      font-size: 14px;
+    }
+    .transcript .code {
+      color: var(--gold);
+      font-family: monospace;
+      font-size: 12px;
+      margin-right: 8px;
+    }
+    .transcript strong {
+      color: var(--gold-bright);
+      font-size: 15px;
+      white-space: nowrap;
+    }
+
+    /* Stats Strip */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 20px;
+    }
+    .stat {
+      padding: 16px;
+      border: 1px solid var(--line);
+      background: rgba(229, 190, 82, 0.04);
+      text-align: center;
+    }
+    .stat strong {
+      display: block;
+      font-size: clamp(22px, 3vw, 32px);
+      color: var(--gold);
+    }
+    .stat span {
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    /* Drawer / Bottom Sheet */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(0, 0, 0, 0.65);
+      opacity: 0;
+      visibility: hidden;
       transition: 0.25s;
     }
-    .vcard {
-      width: 96px; height: 132px; padding: 7px; cursor: pointer;
-      background: linear-gradient(170deg, rgba(30, 33, 42, 0.94), rgba(9, 10, 14, 0.96));
-      border: 1px solid rgba(229, 190, 82, 0.55);
-      display: flex; flex-direction: column; justify-content: space-between;
-      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.75);
-      transition: transform 0.25s, border-color 0.25s;
-    }
-    .vcard:hover { transform: translateY(-8px); border-color: var(--gold-hi); }
-    .vcard .thumb {
-      height: 74px; border: 1px solid rgba(229, 190, 82, 0.25);
-      background: radial-gradient(circle at 60% 30%, rgba(229, 190, 82, 0.35), transparent 60%), #12151d;
-      display: grid; place-items: center; font-size: 9px; font-weight: 800; color: var(--gold); letter-spacing: 0.08em;
-    }
-    .vcard strong { font-size: 10px; }
-    .vcard span { font-size: 9px; color: var(--gold); }
-
-    /* Mobile Joystick */
-    .dpad {
-      display: none; position: fixed; left: 16px; bottom: calc(108px + var(--safe-bot));
-      z-index: 18; width: 104px; height: 104px;
-      grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 4px;
-    }
-    .dpad button {
-      background: rgba(12, 14, 19, 0.78); border: 1px solid var(--line);
-      color: var(--gold); font-size: 14px; font-weight: 700; border-radius: 6px;
-      touch-action: manipulation;
-    }
-    .dpad .empty { visibility: hidden; }
-
-    /* Footer */
-    .foot {
-      position: fixed; left: 0; right: 0; bottom: 0;
-      height: calc(30px + var(--safe-bot));
-      padding: 0 20px var(--safe-bot);
-      z-index: 20;
-      display: flex; align-items: center; justify-content: space-between;
-      background: rgba(6, 7, 9, 0.92);
-      border-top: 1px solid rgba(229, 190, 82, 0.2);
-      font-size: 9px; letter-spacing: 0.14em; color: var(--muted); text-transform: uppercase;
-    }
-
-    /* Drawer */
-    .drawer-backdrop {
-      position: fixed; inset: 0; z-index: 35;
-      background: rgba(4, 5, 8, 0.6); opacity: 0; visibility: hidden; transition: 0.25s;
-    }
-    .drawer-backdrop.open { opacity: 1; visibility: visible; }
+    .backdrop.open { opacity: 1; visibility: visible; }
     .drawer {
-      position: fixed; top: calc(52px + var(--safe-top)); right: 0; bottom: calc(30px + var(--safe-bot));
-      width: min(420px, 100vw); z-index: 40;
-      background: rgba(11, 13, 18, 0.96); border-left: 1px solid var(--gold);
-      padding: 24px; transform: translateX(104%);
-      transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1);
-      overflow-y: auto; backdrop-filter: blur(18px);
-      touch-action: pan-y;
+      position: fixed;
+      top: 0; right: 0; bottom: 0;
+      width: min(440px, 100vw);
+      z-index: 60;
+      background: #0d0f15;
+      border-left: 1px solid var(--gold);
+      padding: 28px 24px calc(28px + var(--safe-bot));
+      transform: translateX(104%);
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      overflow-y: auto;
     }
     .drawer.open { transform: translateX(0); }
-    .drawer-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; color: var(--gold); font-size: 10px; font-weight: 800; letter-spacing: 0.18em; }
-    .drawer-top button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--gold); font-size: 18px; cursor: pointer; }
-    .gpa-badge { display: inline-block; margin: 10px 0 14px; padding: 6px 12px; border: 1px solid var(--gold); color: var(--gold); font-size: 11px; font-weight: 800; }
-    .grades { list-style: none; display: grid; gap: 8px; }
-    .grades li { display: flex; justify-content: space-between; gap: 10px; padding: 10px 12px; background: rgba(255,255,255,0.03); border: 1px solid rgba(229,190,82,0.2); font-size: 12px; }
-    .grades strong { color: var(--gold); }
-    .cta-btn { display: inline-block; margin-top: 16px; padding: 11px 18px; background: var(--gold); color: #050608; text-decoration: none; font-size: 10px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; }
-
-    /* Tablet */
-    @media (max-width: 980px) {
-      .topbar-nav {
-        position: fixed; top: calc(52px + var(--safe-top)); left: 0; right: 0;
-        flex-direction: column; align-items: stretch; gap: 0;
-        background: rgba(8, 9, 12, 0.96); border-bottom: 1px solid var(--line);
-        padding: 10px 20px; display: none;
-      }
-      .topbar-nav.open { display: flex; }
-      .topbar-nav button { text-align: left; padding: 12px 0; border-bottom: 1px solid rgba(229,190,82,0.14); }
-      .menu-btn { display: grid; place-items: center; }
-      .vault-stack { right: 20px; top: auto; bottom: calc(108px + var(--safe-bot)); transform: none; }
-      .vcard { width: 82px; height: 112px; }
-      .vcard .thumb { height: 58px; }
-      .tag { display: none; }
+    .drawer-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+    .drawer-head span {
+      color: var(--gold);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+    .drawer-close {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      border: 1px solid var(--line);
+      background: none;
+      color: var(--gold);
+      font-size: 20px;
+      cursor: pointer;
     }
 
-    /* Phone */
-    @media (max-width: 640px) {
-      .hero { top: calc(68px + var(--safe-top)); }
-      .hero .q { display: none; }
-      .vault-stack { display: none; }
-      .dpad { display: grid; }
-      .quick-bar { bottom: calc(38px + var(--safe-bot)); width: calc(100vw - 24px); justify-content: space-between; }
-      .quick-bar span { display: none; }
-      .foot { font-size: 8px; }
+    /* Footer */
+    footer {
+      position: relative;
+      z-index: 1;
+      border-top: 1px solid var(--line);
+      padding: 28px clamp(20px, 5vw, 64px) calc(28px + var(--safe-bot));
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    footer a {
+      color: var(--gold);
+      text-decoration: none;
+      margin-left: 16px;
+    }
+
+    /* Responsive: Tablet & Phone */
+    @media (max-width: 920px) {
+      .hero {
+        grid-template-columns: 1fr;
+        text-align: center;
+        padding-top: calc(84px + var(--safe-top));
+      }
+      .eyebrow { justify-content: center; }
+      .quote { margin-inline: auto; }
+      .hero-actions { justify-content: center; }
+      .pyramid-svg { max-width: 400px; }
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 720px) {
+      .menu-btn { display: grid; place-items: center; }
+      .nav-links {
+        display: none;
+        position: fixed;
+        top: calc(60px + var(--safe-top));
+        left: 0; right: 0;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0;
+        background: rgba(7, 8, 12, 0.98);
+        border-bottom: 1px solid var(--line);
+        padding: 8px 20px 16px;
+      }
+      .nav-links.open { display: flex; }
+      .nav-links a, .nav-links button {
+        text-align: left;
+        padding: 14px 0;
+        border-bottom: 1px solid rgba(229, 190, 82, 0.12);
+      }
+      .stats { grid-template-columns: 1fr; }
       .drawer {
         top: auto; left: 0; right: 0; bottom: 0;
-        height: 76vh; width: 100vw;
-        border-left: 0; border-top: 1px solid var(--gold);
-        border-radius: 16px 16px 0 0;
+        width: 100vw;
+        max-height: 82vh;
+        border-left: 0;
+        border-top: 1px solid var(--gold);
+        border-radius: 18px 18px 0 0;
         transform: translateY(104%);
       }
       .drawer.open { transform: translateY(0); }
+      footer { flex-direction: column; text-align: center; }
+      footer a { margin: 0 8px; }
     }
   </style>
 </head>
 <body>
-  <canvas id="c" aria-label="Interactive 3D Obsidian Grid scene"></canvas>
+  <canvas id="dust" aria-hidden="true"></canvas>
 
-  <header class="topbar">
-    <div class="brand">COLLIN <em>// 2027</em></div>
-    <nav class="topbar-nav" id="nav">
-      <button class="active" data-panel="core">01 // CORE</button>
-      <button data-panel="calel">02 // CALEL AI</button>
-      <button data-panel="vault">03 // CREATOR VAULT</button>
-      <button data-panel="contact">04 // CONTACT</button>
-      <button data-panel="academics">05 // ACADEMICS</button>
+  <header class="nav">
+    <a class="brand" href="#core">COLLIN <span>// 2027</span></a>
+    <nav class="nav-links" id="nav-links">
+      <a href="#core">01 Core</a>
+      <a href="#calel">02 CALEL AI</a>
+      <a href="#vault">03 Creator Vault</a>
+      <a href="#academics">05 Academics</a>
+      <button type="button" id="open-transcript">Transcript</button>
     </nav>
-    <div class="topbar-links">
-      <a href="https://github.com/collinslinus16" target="_blank" rel="noopener">GH</a>
-      <a href="https://www.instagram.com/collin_b17" target="_blank" rel="noopener">IG</a>
-      <button class="menu-btn" id="menu-btn" aria-label="Toggle menu">☰</button>
-    </div>
+    <button class="menu-btn" id="menu-btn" aria-label="Toggle menu">☰</button>
   </header>
 
-  <div class="bracket tl"></div><div class="bracket tr"></div><div class="bracket bl"></div><div class="bracket br"></div>
+  <main>
+    <!-- 01 // CORE HERO -->
+    <section class="hero" id="core">
+      <div class="hero-copy">
+        <div class="eyebrow">Toronto · Computer Systems Technician (T141)</div>
+        <h1>COLLIN LINUS <span>BACHWA</span></h1>
+        <p class="quote">“Market yourself! Or else you will die like a memory not a scar.”</p>
+        <button class="gpa-pill" type="button" id="hero-gpa-btn">Fall 2026 GPA: 3.76 / 4.0 · View Results</button>
+        <div class="hero-actions">
+          <a class="btn-primary" href="https://collin-portfolio-calel.onrender.com/calel/" target="_blank" rel="noopener">↗ Launch CALEL AI</a>
+          <a class="btn-outline" href="#academics">Explore Grid</a>
+        </div>
+      </div>
 
-  <div class="hero">
-    <h1>COLLIN LINUS BACHWA</h1>
-    <div class="sub">COMPUTER SYSTEMS TECHNICIAN · TORONTO</div>
-    <div class="q">Market yourself! Or else you will die like a memory not a scar.</div>
-  </div>
+      <div class="pyramid-stage" id="pyramid-stage" aria-hidden="true">
+        <svg class="pyramid-svg" viewBox="0 0 600 440" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="apexGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#fff0b8" stop-opacity="0.95"/>
+              <stop offset="35%" stop-color="#e5be52" stop-opacity="0.45"/>
+              <stop offset="100%" stop-color="#e5be52" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="obsLeft" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#1d2029"/>
+              <stop offset="100%" stop-color="#090b10"/>
+            </linearGradient>
+            <linearGradient id="obsRight" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#13151c"/>
+              <stop offset="100%" stop-color="#050608"/>
+            </linearGradient>
+            <linearGradient id="dune" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#2a2214"/>
+              <stop offset="100%" stop-color="#07080c"/>
+            </linearGradient>
+          </defs>
 
-  <button class="tag" style="left:60%;top:29%;" data-panel="calel">02 // CALEL AI LAB</button>
-  <button class="tag" style="left:76%;top:41%;" data-panel="vault">03 // CREATOR VAULT</button>
-  <button class="tag" style="left:87%;top:23%;" data-panel="academics">05 // 3.76 GPA</button>
+          <!-- Glow behind apex -->
+          <circle class="capstone-glow" cx="300" cy="96" r="110" fill="url(#apexGlow)"/>
 
-  <div class="vault-stack">
-    <div class="vcard" data-panel="vault"><div class="thumb">SETUP</div><strong>Tech Desk</strong><span>Reel</span></div>
-    <div class="vcard" data-panel="vault"><div class="thumb">LOGITECH</div><strong>Digital Nomad</strong><span>Featured</span></div>
-    <div class="vcard" data-panel="academics"><div class="thumb">3.76 GPA</div><strong>Fall 2026</strong><span>4×A+ · 1×B+</span></div>
-  </div>
+          <!-- Dunes -->
+          <path d="M0 320 Q150 265 300 315 T600 295 V440 H0 Z" fill="url(#dune)" opacity="0.85"/>
+          <path d="M0 365 Q190 320 340 365 T600 340 V440 H0 Z" fill="#0d0b08"/>
 
-  <!-- Mobile D-Pad -->
-  <div class="dpad" aria-label="SpiderBall controls">
-    <div class="empty"></div><button data-dir="w">▲</button><div class="empty"></div>
-    <button data-dir="a">◀</button><button data-panel="academics" style="font-size:10px;">GPA</button><button data-dir="d">▶</button>
-    <div class="empty"></div><button data-dir="s">▼</button><div class="empty"></div>
-  </div>
+          <!-- Stepped Pyramid Left & Right -->
+          <polygon points="300,118 112,330 300,330" fill="url(#obsLeft)" stroke="#e5be52" stroke-opacity="0.35"/>
+          <polygon points="300,118 488,330 300,330" fill="url(#obsRight)" stroke="#e5be52" stroke-opacity="0.22"/>
 
-  <div class="quick-bar">
-    <div class="hint">
-      <strong>SPIDERBALL</strong>
-      <span>WASD / ARROWS · DRAG OR TAP TO MOVE</span>
+          <!-- Step lines -->
+          <line x1="258" y1="166" x2="342" y2="166" stroke="#e5be52" stroke-opacity="0.55" stroke-width="1.5"/>
+          <line x1="216" y1="214" x2="384" y2="214" stroke="#e5be52" stroke-opacity="0.5" stroke-width="1.5"/>
+          <line x1="174" y1="262" x2="426" y2="262" stroke="#e5be52" stroke-opacity="0.45" stroke-width="1.5"/>
+          <line x1="138" y1="304" x2="462" y2="304" stroke="#e5be52" stroke-opacity="0.4" stroke-width="1.5"/>
+
+          <!-- Golden Apex Capstone -->
+          <polygon points="300,48 256,118 300,118" fill="#fff0b8" opacity="0.9"/>
+          <polygon points="300,48 344,118 300,118" fill="#e5be52" opacity="0.85"/>
+
+          <!-- Portal Door -->
+          <rect x="282" y="280" width="36" height="50" fill="#07080c" stroke="#e5be52" stroke-width="2"/>
+          <rect x="291" y="292" width="18" height="38" fill="#e5be52" opacity="0.45"/>
+
+          <!-- Curved Golden Desert Road -->
+          <path d="M294 330 Q290 370 190 438" stroke="#e5be52" stroke-width="3" opacity="0.7"/>
+          <path d="M306 330 Q312 370 410 438" stroke="#e5be52" stroke-width="3" opacity="0.7"/>
+          <path class="circuit-pulse" d="M300 330 Q300 372 300 440" stroke="#fff0b8" stroke-width="2.5"/>
+        </svg>
+      </div>
+    </section>
+
+    <!-- 02 // CALEL AI LAB -->
+    <section class="section" id="calel">
+      <div class="section-head">
+        <span class="tag">02 // CALEL AI LAB</span>
+        <h2>Artificial intelligence with a human side</h2>
+      </div>
+      <div class="grid-2">
+        <article class="card">
+          <div class="meta">Flagship Project · Live Deployment</div>
+          <h3>CALEL AI</h3>
+          <p>Web-based AI assistant built with Python and Node.js on Render, integrating OpenAI-compatible APIs, Tavily live web research, and Supabase.</p>
+          <a class="btn-primary" href="https://collin-portfolio-calel.onrender.com/calel/" target="_blank" rel="noopener">Launch Live App ↗</a>
+        </article>
+        <article class="card">
+          <div class="meta">Core Stack</div>
+          <h3>Systems &amp; Web Engineering</h3>
+          <p>HTML, CSS, JavaScript, Python, SQL, Bash, Git/GitHub, Visual Studio Code, and Godot 4.8 for interactive 3D experiments.</p>
+          <a class="btn-outline" href="https://github.com/collinslinus16" target="_blank" rel="noopener">GitHub Profile ↗</a>
+        </article>
+      </div>
+    </section>
+
+    <!-- 03 // CREATOR VAULT -->
+    <section class="section" id="vault">
+      <div class="section-head">
+        <span class="tag">03 // CREATOR VAULT</span>
+        <h2>Tech workspaces &amp; on-camera storytelling</h2>
+      </div>
+      <div class="grid-3">
+        <article class="card">
+          <div class="meta">Featured · Logitech</div>
+          <h3>Digital Nomad Setup</h3>
+          <p>Workspace contest entry reshared and featured in Logitech’s official Instagram “Win a setup!” highlight.</p>
+        </article>
+        <article class="card">
+          <div class="meta">Creator · @collin_b17</div>
+          <h3>Brand Storytelling</h3>
+          <p>Short-form tech demos, desk setups, and comedic on-camera delivery built for social-first launches.</p>
+        </article>
+        <article class="card">
+          <div class="meta">Acting &amp; Media</div>
+          <h3>On-Camera Talent</h3>
+          <p>Available for background acting, product storytelling, and campus/tech brand campaigns in Toronto.</p>
+        </article>
+      </div>
+      <div class="stats">
+        <div class="stat"><strong>33.5K</strong><span>Views in 30 Days</span></div>
+        <div class="stat"><strong>85%</strong><span>Audience 18–34</span></div>
+        <div class="stat"><strong>3.76</strong><span>Fall 2026 GPA / 4.0</span></div>
+      </div>
+    </section>
+
+    <!-- 05 // ACADEMICS -->
+    <section class="section" id="academics">
+      <div class="section-head">
+        <span class="tag">05 // ACADEMICS · T141</span>
+        <h2>Fall 2026 Results — 3.76 / 4.0 GPA</h2>
+      </div>
+      <div class="card">
+        <div class="meta">George Brown Polytechnic · Casa Loma Campus</div>
+        <ul class="transcript">
+          <li><span><span class="code">COMP1151</span>IT Essentials</span><strong>A+</strong></li>
+          <li><span><span class="code">COMP1236</span>Fundamentals of Computing Logic</span><strong>B+</strong></li>
+          <li><span><span class="code">COMP1238</span>Introduction to Data Management</span><strong>A+</strong></li>
+          <li><span><span class="code">COMP1234</span>Introduction to Web Development</span><strong>A+</strong></li>
+          <li><span><span class="code">COMM2000</span>Communicating Across Contexts</span><strong>A+</strong></li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer id="signal">
+    <div>© 2026 Collin Linus Bachwa · 43.6532° N, 79.3832° W — Toronto</div>
+    <div>
+      <a href="https://github.com/collinslinus16" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://www.instagram.com/collin_b17" target="_blank" rel="noopener">Instagram</a>
+      <a href="mailto:collinslinus16@gmail.com">Email</a>
     </div>
-    <a class="launch-mini" href="https://collin-portfolio-calel.onrender.com/calel/" target="_blank" rel="noopener">↗ CALEL AI</a>
-  </div>
-
-  <footer class="foot">
-    <div>43.6532° N, 79.3832° W — TORONTO</div>
-    <div>INTERACTIVE 3D · 3.76 GPA</div>
   </footer>
 
-  <div class="drawer-backdrop" id="backdrop"></div>
+  <!-- Slide-over / Bottom Sheet Drawer -->
+  <div class="backdrop" id="backdrop"></div>
   <aside class="drawer" id="drawer" aria-hidden="true">
-    <div class="drawer-top">
-      <span id="drawer-tag">05 // ACADEMICS</span>
-      <button id="drawer-close" aria-label="Close">×</button>
+    <div class="drawer-head">
+      <span>05 // Fall 2026 Transcript</span>
+      <button class="drawer-close" id="drawer-close" aria-label="Close">×</button>
     </div>
-    <div id="drawer-body"></div>
+    <h2 style="margin-bottom:6px;">GPA: 3.76 / 4.0</h2>
+    <p style="color:var(--muted);font-size:14px;margin-bottom:14px;">George Brown Polytechnic — Computer Systems Technician (T141).</p>
+    <ul class="transcript">
+      <li><span><span class="code">COMP1151</span>IT Essentials</span><strong>A+</strong></li>
+      <li><span><span class="code">COMP1236</span>Fundamentals of Computing Logic</span><strong>B+</strong></li>
+      <li><span><span class="code">COMP1238</span>Data Management</span><strong>A+</strong></li>
+      <li><span><span class="code">COMP1234</span>Web Development</span><strong>A+</strong></li>
+      <li><span><span class="code">COMM2000</span>Communicating Across Contexts</span><strong>A+</strong></li>
+    </ul>
   </aside>
 
-  <script type="importmap">
-  {
-    "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
-    }
-  }
-  </script>
-  <script type="module">
-    import * as THREE from "three";
-    import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-    import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
-    import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
-    import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
-
-    const isMobile = window.innerWidth < 768;
-    const canvas = document.getElementById("c");
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile, powerPreference: "high-performance" });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2));
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
-
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x050609);
-    scene.fog = new THREE.FogExp2(0x050609, 0.03);
-
-    const camera = new THREE.PerspectiveCamera(isMobile ? 54 : 42, window.innerWidth / window.innerHeight, 0.1, 120);
-    const camGoal = { pos: new THREE.Vector3(0, 6.4, 15.8), look: new THREE.Vector3(0.5, 0.4, -0.6) };
-    camera.position.copy(camGoal.pos);
-
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-
-    scene.add(new THREE.AmbientLight(0x2d291f, 1.3));
-    const key = new THREE.DirectionalLight(0xffe6a3, 2.8);
-    key.position.set(8, 14, 10);
-    scene.add(key);
-    const rim = new THREE.PointLight(0xe5be52, 20, 30);
-    rim.position.set(-4.2, 3.2, -2);
-    scene.add(rim);
-
-    // Animated caustic gold floor
-    const floorMat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 } },
-      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-      fragmentShader: `
-        uniform float uTime; varying vec2 vUv;
-        void main() {
-          vec2 p = (vUv - 0.5) * 18.0;
-          float r = length(p);
-          float w = sin(p.x * 1.4 + uTime * 1.6) * cos(p.y * 1.4 - uTime * 1.2);
-          float c = smoothstep(0.55, 0.98, 0.5 + 0.5 * sin(r * 2.2 - uTime * 2.4 + w * 2.0));
-          vec3 col = mix(vec3(0.025, 0.03, 0.04), vec3(0.9, 0.72, 0.27), c * 0.45);
-          float fade = 1.0 - smoothstep(4.5, 11.8, r);
-          gl_FragColor = vec4(col * fade, 1.0);
-        }
-      `
-    });
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 46), floorMat);
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.y = -1.2;
-    scene.add(floor);
-
-    const obsidian = new THREE.MeshStandardMaterial({ color: 0x111318, metalness: 0.58, roughness: 0.34 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xe5be52, metalness: 0.92, roughness: 0.2, emissive: 0x4b3607, emissiveIntensity: 0.5 });
-
-    // Islands + energy rails
-    const islands = [
-      [-4.2, -0.4, -2.0, 5.2, 1.6, 5.2],
-      [2.6, 0.1, -3.5, 4.0, 1.2, 3.6],
-      [5.4, -0.2, 0.6, 4.8, 1.4, 4.2],
-      [8.2, 1.2, -6.5, 2.4, 2.2, 2.4]
-    ];
-    islands.forEach(([x, y, z, sx, sy, sz]) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), obsidian);
-      m.position.set(x, y, z);
-      scene.add(m);
-      const trim = new THREE.Mesh(new THREE.BoxGeometry(sx + 0.09, 0.08, sz + 0.09), goldMat);
-      trim.position.set(x, y + sy * 0.5, z);
-      scene.add(trim);
+  <script>
+    // Mobile menu
+    const menuBtn = document.getElementById("menu-btn");
+    const navLinks = document.getElementById("nav-links");
+    menuBtn.addEventListener("click", () => navLinks.classList.toggle("open"));
+    navLinks.querySelectorAll("a, button").forEach((el) => {
+      el.addEventListener("click", () => navLinks.classList.remove("open"));
     });
 
-    const railCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-4.2, 0.45, -2.0),
-      new THREE.Vector3(0.0, 0.25, 2.0),
-      new THREE.Vector3(2.6, 0.72, -3.5),
-      new THREE.Vector3(5.4, 0.52, 0.6),
-      new THREE.Vector3(8.2, 2.35, -6.5)
-    ]);
-    const rail = new THREE.Mesh(
-      new THREE.TubeGeometry(railCurve, 64, 0.045, 8, false),
-      new THREE.MeshBasicMaterial({ color: 0xffe49c })
-    );
-    scene.add(rail);
-
-    // Core Prism + Gyro Rings
-    const prism = new THREE.Mesh(new THREE.OctahedronGeometry(1.75, 0), goldMat);
-    prism.scale.set(0.85, 1.45, 0.85);
-    prism.position.set(-4.2, 2.2, -2.0);
-    scene.add(prism);
-
-    const ringGeo = new THREE.TorusGeometry(2.45, 0.035, 10, 64);
-    const ring1 = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xe5be52 }));
-    ring1.position.copy(prism.position);
-    scene.add(ring1);
-    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(2.85, 0.025, 10, 64), new THREE.MeshBasicMaterial({ color: 0xfff2be }));
-    ring2.position.copy(prism.position);
-    scene.add(ring2);
-
-    // Floating gold dust particles
-    const count = isMobile ? 160 : 320;
-    const pPos = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      pPos[i * 3] = (Math.random() - 0.5) * 28;
-      pPos[i * 3 + 1] = Math.random() * 10 - 1;
-      pPos[i * 3 + 2] = (Math.random() - 0.5) * 24;
-    }
-    const pGeo = new THREE.BufferGeometry();
-    pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
-    const particles = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0xffe49c, size: 0.09, transparent: true, opacity: 0.78 }));
-    scene.add(particles);
-
-    // SpiderBall mech
-    const spider = new THREE.Group();
-    spider.position.set(0.2, 0.2, 2.4);
-    const targetPos = new THREE.Vector3(0.2, 0.2, 2.4);
-    spider.add(new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.25, 0.55, 7), obsidian));
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.12, 0.25), new THREE.MeshBasicMaterial({ color: 0xfff2be }));
-    visor.position.set(0, 0.05, 1.05);
-    spider.add(visor);
-
-    const legs = [];
-    for (let i = 0; i < 6; i++) {
-      const side = i < 3 ? -1 : 1;
-      const row = (i % 3) - 1;
-      const g = new THREE.Group();
-      g.position.set(side * 0.9, 0, row * 0.55);
-      const u = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.35, 8), goldMat);
-      u.rotation.z = side * 0.85; u.position.set(side * 0.52, 0.35, 0);
-      const l = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.05, 1.45, 8), obsidian);
-      l.rotation.z = -side * 0.35; l.position.set(side * 1.12, -0.35, 0);
-      g.add(u, l);
-      spider.add(g);
-      legs.push({ g, i });
-    }
-    scene.add(spider);
-
-    const composer = new EffectComposer(renderer);
-    composer.addPass(new RenderPass(scene, camera));
-    composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), isMobile ? 0.35 : 0.5, 0.4, 0.78));
-
-    // Controls: keyboard, mobile d-pad, pointer parallax & tap-to-move
-    const keys = {};
-    const mouse = { x: 0, y: 0 };
-    const raycaster = new THREE.Raycaster();
-    const pointer = new THREE.Vector2();
-
-    window.addEventListener("keydown", (e) => { keys[e.key.toLowerCase()] = true; });
-    window.addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
-    window.addEventListener("pointermove", (e) => {
-      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
-      mouse.y = (e.clientY / window.innerHeight) * 2 - 1;
-    });
-
-    canvas.addEventListener("pointerdown", (e) => {
-      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
-      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
-      raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObject(floor);
-      if (hits.length) {
-        targetPos.x = THREE.MathUtils.clamp(hits[0].point.x, -5.8, 6.4);
-        targetPos.z = THREE.MathUtils.clamp(hits[0].point.z, -4.0, 5.4);
-      }
-    });
-
-    document.querySelectorAll("[data-dir]").forEach((btn) => {
-      const k = btn.dataset.dir;
-      btn.addEventListener("pointerdown", () => { keys[k] = true; });
-      btn.addEventListener("pointerup", () => { keys[k] = false; });
-      btn.addEventListener("pointerleave", () => { keys[k] = false; });
-    });
-
-    const camPresets = {
-      core: { pos: new THREE.Vector3(0, 6.4, 15.8), look: new THREE.Vector3(-0.6, 0.8, -1.2) },
-      calel: { pos: new THREE.Vector3(2.8, 4.8, 6.2), look: new THREE.Vector3(2.6, 0.8, -3.5) },
-      vault: { pos: new THREE.Vector3(7.4, 5.2, 9.6), look: new THREE.Vector3(5.2, 0.5, 0.4) },
-      contact: { pos: new THREE.Vector3(9.4, 5.8, 1.5), look: new THREE.Vector3(8.2, 1.5, -6.5) },
-      academics: { pos: new THREE.Vector3(-1.4, 5.6, 12.2), look: new THREE.Vector3(-3.2, 1.2, -2.0) }
-    };
-
-    const clock = new THREE.Clock();
-    const curLook = new THREE.Vector3(0.5, 0.4, -0.6);
-
-    function animate() {
-      const t = clock.getElapsedTime();
-      floorMat.uniforms.uTime.value = t;
-
-      prism.rotation.y = t * 0.55;
-      prism.position.y = 2.2 + Math.sin(t * 1.8) * 0.16;
-      ring1.rotation.set(t * 0.45, t * 0.3, 0);
-      ring2.rotation.set(-t * 0.32, 0, t * 0.4);
-      particles.rotation.y = t * 0.03;
-
-      const sp = 0.12;
-      if (keys.w || keys.arrowup) targetPos.z -= sp;
-      if (keys.s || keys.arrowdown) targetPos.z += sp;
-      if (keys.a || keys.arrowleft) targetPos.x -= sp;
-      if (keys.d || keys.arrowright) targetPos.x += sp;
-      targetPos.x = THREE.MathUtils.clamp(targetPos.x, -5.8, 6.4);
-      targetPos.z = THREE.MathUtils.clamp(targetPos.z, -4.0, 5.4);
-
-      const dx = targetPos.x - spider.position.x;
-      const dz = targetPos.z - spider.position.z;
-      const moving = Math.hypot(dx, dz) > 0.04;
-      spider.position.x += dx * 0.08;
-      spider.position.z += dz * 0.08;
-      if (moving) spider.rotation.y = Math.atan2(dx, dz);
-
-      legs.forEach(({ g, i }) => {
-        g.rotation.x = Math.sin(t * (moving ? 11 : 4) + i * 1.1) * (moving ? 0.32 : 0.08);
-      });
-
-      camera.position.lerp(
-        new THREE.Vector3(camGoal.pos.x + mouse.x * 0.75, camGoal.pos.y - mouse.y * 0.35, camGoal.pos.z),
-        0.05
-      );
-      curLook.lerp(camGoal.look, 0.06);
-      camera.lookAt(curLook);
-
-      composer.render();
-      requestAnimationFrame(animate);
-    }
-    animate();
-
-    window.addEventListener("resize", () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-      composer.setSize(window.innerWidth, window.innerHeight);
-    });
-
-    // Drawer + Mobile Menu
-    const nav = document.getElementById("nav");
+    // Transcript drawer
     const drawer = document.getElementById("drawer");
     const backdrop = document.getElementById("backdrop");
-    const tag = document.getElementById("drawer-tag");
-    const bodyEl = document.getElementById("drawer-body");
-
-    const panels = {
-      core: { t: "01 // CORE", h: `<h2>Collin Linus Bachwa</h2><p style="color:#a9a497;margin-top:8px;line-height:1.6;">Computer Systems Technician (T141) student at George Brown Polytechnic, builder of CALEL AI, and on-camera storyteller in Toronto.</p><a class="cta-btn" href="mailto:collinslinus16@gmail.com">Email Collin</a>` },
-      calel: { t: "02 // CALEL AI LAB", h: `<h2>CALEL AI</h2><p style="color:#a9a497;margin-top:8px;line-height:1.6;">Full-stack AI assistant deployed on Render with Python, Node.js, Tavily live search, and Supabase.</p><a class="cta-btn" href="https://collin-portfolio-calel.onrender.com/calel/" target="_blank" rel="noopener">Launch Live App ↗</a>` },
-      vault: { t: "03 // CREATOR VAULT", h: `<h2>Creator Vault</h2><p style="color:#a9a497;margin-top:8px;line-height:1.6;">Logitech Digital Nomad workspace feature, tech setups, and on-camera reels for @collin_b17.</p><a class="cta-btn" href="https://www.instagram.com/collin_b17" target="_blank" rel="noopener">Open Instagram ↗</a>` },
-      contact: { t: "04 // SIGNAL TOWER", h: `<h2>Contact</h2><p style="color:#a9a497;margin-top:8px;line-height:1.6;">Open for Summer 2027 IT/systems opportunities and creator campaigns in Toronto.</p><a class="cta-btn" href="mailto:collinslinus16@gmail.com">collinslinus16@gmail.com</a>` },
-      academics: { t: "05 // ACADEMICS", h: `<h2>Fall 2026 Results</h2><div class="gpa-badge">GPA: 3.76 / 4.0 · T141</div><ul class="grades"><li><span>COMP1151 · IT Essentials</span><strong>A+</strong></li><li><span>COMP1236 · Fundamentals of Computing Logic</span><strong>B+</strong></li><li><span>COMP1238 · Data Management</span><strong>A+</strong></li><li><span>COMP1234 · Web Development</span><strong>A+</strong></li><li><span>COMM2000 · Communicating Across Contexts</span><strong>A+</strong></li></ul>` }
-    };
-
-    function openPanel(key) {
-      const p = panels[key] || panels.academics;
-      tag.textContent = p.t;
-      bodyEl.innerHTML = p.h;
+    function openDrawer() {
       drawer.classList.add("open");
       backdrop.classList.add("open");
       drawer.setAttribute("aria-hidden", "false");
-      nav.classList.remove("open");
-      document.querySelectorAll(".topbar-nav button").forEach((b) => b.classList.toggle("active", b.dataset.panel === key));
-      if (camPresets[key]) {
-        camGoal.pos.copy(camPresets[key].pos);
-        camGoal.look.copy(camPresets[key].look);
-      }
     }
-
-    function closePanel() {
+    function closeDrawer() {
       drawer.classList.remove("open");
       backdrop.classList.remove("open");
       drawer.setAttribute("aria-hidden", "true");
     }
+    document.getElementById("open-transcript").addEventListener("click", openDrawer);
+    document.getElementById("hero-gpa-btn").addEventListener("click", openDrawer);
+    document.getElementById("drawer-close").addEventListener("click", closeDrawer);
+    backdrop.addEventListener("click", closeDrawer);
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
 
-    document.querySelectorAll("[data-panel]").forEach((el) => {
-      el.addEventListener("click", () => openPanel(el.dataset.panel));
-    });
-    document.getElementById("drawer-close").addEventListener("click", closePanel);
-    backdrop.addEventListener("click", closePanel);
-    document.getElementById("menu-btn").addEventListener("click", () => nav.classList.toggle("open"));
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePanel(); });
+    // Subtle desktop parallax on the pyramid
+    const stage = document.getElementById("pyramid-stage");
+    window.addEventListener("pointermove", (e) => {
+      if (window.innerWidth < 920) return;
+      const x = (e.clientX / window.innerWidth - 0.5) * 18;
+      const y = (e.clientY / window.innerHeight - 0.5) * 12;
+      stage.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    }, { passive: true });
+
+    // Lightweight drifting gold dust particles
+    const canvas = document.getElementById("dust");
+    const ctx = canvas.getContext("2d");
+    let w = 0, h = 0;
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    const particles = Array.from({ length: 48 }, () => ({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      r: Math.random() * 1.8 + 0.4,
+      vx: (Math.random() - 0.5) * 0.25,
+      vy: -Math.random() * 0.35 - 0.1,
+      a: Math.random() * 0.55 + 0.2
+    }));
+
+    function draw() {
+      ctx.clearRect(0, 0, w, h);
+      for (const p of particles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.y < -10) { p.y = h + 10; p.x = Math.random() * w; }
+        if (p.x < -10) p.x = w + 10;
+        if (p.x > w + 10) p.x = -10;
+        ctx.fillStyle = `rgba(229, 190, 82, ${p.a})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      requestAnimationFrame(draw);
+    }
+    draw();
   </script>
 </body>
 </html>
