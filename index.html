@@ -8,10 +8,10 @@
   <style>
     :root {
       --bg: #07080c;
-      --panel: rgba(10, 12, 17, 0.84);
+      --panel: rgba(11, 13, 19, 0.78);
       --gold: #e5be52;
       --gold-hi: #fff0b8;
-      --line: rgba(229, 190, 82, 0.34);
+      --line: rgba(229, 190, 82, 0.3);
       --text: #f5f2ea;
       --muted: #b5b0a3;
       --safe-top: env(safe-area-inset-top, 0px);
@@ -24,53 +24,70 @@
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
       overflow-x: hidden;
+      line-height: 1.5;
     }
 
-    /* Fixed Cinematic Backdrop */
+    /* Fixed Cinematic Stage */
     .stage {
       position: fixed;
       inset: 0;
       z-index: 0;
       overflow: hidden;
-      background:
-        radial-gradient(circle at 50% 24%, rgba(229, 190, 82, 0.2), transparent 42%),
-        linear-gradient(180deg, #06070a 0%, #110e09 58%, #06070a 100%);
+      background: #06070a;
     }
-    .stage video {
+    .stage-poster, .stage video {
+      position: absolute;
+      inset: 0;
       width: 100%;
       height: 100%;
       object-fit: cover;
-      opacity: 0.72;
+    }
+    .stage-poster {
+      background: url("assets/images/pyramid-poster.jpg") center/cover no-repeat;
+      opacity: 0.78;
+      animation: slowZoom 22s ease-in-out infinite alternate;
+    }
+    @keyframes slowZoom {
+      from { transform: scale(1); }
+      to { transform: scale(1.08); }
+    }
+    .stage video {
+      opacity: 0;
+      transition: opacity 0.6s ease;
       filter: contrast(1.06) saturate(0.95);
     }
+    .stage video.ready { opacity: 0.8; }
     .stage::after {
       content: "";
       position: absolute;
       inset: 0;
+      z-index: 2;
       background:
-        linear-gradient(90deg, rgba(7, 8, 12, 0.82) 0%, rgba(7, 8, 12, 0.25) 52%, rgba(7, 8, 12, 0.76) 100%),
-        linear-gradient(180deg, rgba(7, 8, 12, 0.65) 0%, transparent 25%, rgba(7, 8, 12, 0.85) 100%);
+        linear-gradient(90deg, rgba(7, 8, 12, 0.84) 0%, rgba(7, 8, 12, 0.22) 52%, rgba(7, 8, 12, 0.74) 100%),
+        linear-gradient(180deg, rgba(7, 8, 12, 0.68) 0%, transparent 28%, rgba(7, 8, 12, 0.88) 100%);
     }
 
-    /* Top Nav */
+    /* Top Navigation */
     .nav {
       position: fixed;
       top: 0; left: 0; right: 0;
       height: calc(56px + var(--safe-top));
-      padding: var(--safe-top) clamp(14px, 4vw, 44px) 0;
+      padding: var(--safe-top) clamp(16px, 4vw, 48px) 0;
       z-index: 30;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      background: rgba(7, 8, 12, 0.78);
+      background: rgba(7, 8, 12, 0.8);
       border-bottom: 1px solid var(--line);
-      backdrop-filter: blur(12px);
+      backdrop-filter: blur(14px);
       font-size: 10px;
       letter-spacing: 0.16em;
       text-transform: uppercase;
     }
-    .nav-links { display: flex; gap: 18px; }
-    .nav-links a { color: var(--muted); text-decoration: none; font-weight: 700; }
+    .brand { color: var(--text); text-decoration: none; font-weight: 800; }
+    .brand span { color: var(--gold); }
+    .nav-links { display: flex; gap: 20px; }
+    .nav-links a { color: var(--muted); text-decoration: none; font-weight: 700; transition: color 0.2s; }
     .nav-links a:hover, .nav-links a.active { color: var(--gold); }
     .menu-btn {
       display: none;
@@ -80,9 +97,10 @@
       background: var(--panel);
       color: var(--gold);
       font-size: 16px;
+      cursor: pointer;
     }
 
-    /* Fixed Left Hero HUD */
+    /* Left Hero HUD */
     .hud-left {
       position: fixed;
       left: clamp(18px, 4vw, 48px);
@@ -92,12 +110,12 @@
       pointer-events: none;
     }
     .hud-left h1 {
-      font-size: clamp(28px, 4vw, 52px);
+      font-size: clamp(28px, 4.2vw, 54px);
       font-weight: 900;
-      line-height: 0.98;
+      line-height: 0.96;
       letter-spacing: -0.03em;
       text-transform: uppercase;
-      text-shadow: 0 8px 30px #000;
+      text-shadow: 0 10px 34px rgba(0, 0, 0, 0.9);
     }
     .role {
       margin-top: 8px;
@@ -127,7 +145,7 @@
       text-transform: uppercase;
     }
 
-    /* Scroll Track Driving the Approach */
+    /* Scroll Track & Glass Cards */
     .approach {
       position: relative;
       z-index: 10;
@@ -140,31 +158,60 @@
       display: flex;
       align-items: flex-end;
       justify-content: flex-end;
-      padding-bottom: 48px;
+      padding-bottom: 56px;
     }
     .card {
-      width: min(420px, 100%);
+      width: min(440px, 100%);
       background: var(--panel);
       border: 1px solid var(--line);
-      backdrop-filter: blur(14px);
-      padding: 22px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(16px);
+      padding: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 240, 184, 0.12);
+      opacity: 0;
+      transform: translateY(28px);
+      transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1), transform 0.7s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s;
     }
-    .card .tag { color: var(--gold); font-size: 10px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; }
-    .card h2 { font-size: 24px; margin: 6px 0 8px; }
+    .card.in-view { opacity: 1; transform: translateY(0); }
+    .card:hover { border-color: var(--gold); }
+    .card .tag {
+      color: var(--gold);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+    .card h2 { font-size: 24px; margin: 6px 0 8px; letter-spacing: -0.02em; }
     .card p { color: var(--muted); font-size: 14px; margin-bottom: 14px; }
-    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+
+    /* Creator Vault Real Photos */
+    .media-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 12px 0 14px;
+    }
+    .media-grid img {
+      width: 100%;
+      height: 112px;
+      object-fit: cover;
+      border: 1px solid rgba(229, 190, 82, 0.25);
+      filter: contrast(1.05) saturate(0.92);
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
     .chips span {
       padding: 5px 10px;
-      border: 1px solid rgba(229, 190, 82, 0.25);
-      font-size: 11px;
+      border: 1px solid rgba(229, 190, 82, 0.26);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
       color: var(--gold-hi);
     }
+
     .btn {
       display: inline-flex;
       align-items: center;
-      min-height: 40px;
-      padding: 0 16px;
+      min-height: 42px;
+      padding: 0 18px;
       background: var(--gold);
       color: #07080c;
       text-decoration: none;
@@ -173,18 +220,23 @@
       letter-spacing: 0.14em;
       text-transform: uppercase;
       border-radius: 999px;
+      transition: transform 0.2s, background 0.2s;
     }
+    .btn:hover { transform: translateY(-2px); background: var(--gold-hi); }
+
     .grades { list-style: none; display: grid; gap: 8px; }
     .grades li {
       display: flex;
       justify-content: space-between;
-      padding: 8px 10px;
+      gap: 10px;
+      padding: 9px 12px;
+      background: rgba(255, 255, 255, 0.03);
       border: 1px solid rgba(229, 190, 82, 0.18);
       font-size: 12px;
     }
     .grades strong { color: var(--gold); }
 
-    /* Bottom Progress Bar */
+    /* Bottom Progress Rail */
     .rail {
       position: fixed;
       left: 50%;
@@ -197,16 +249,17 @@
       padding: 8px 16px;
       background: var(--panel);
       border: 1px solid var(--line);
-      backdrop-filter: blur(10px);
+      backdrop-filter: blur(12px);
       font-size: 10px;
       letter-spacing: 0.16em;
       text-transform: uppercase;
       color: var(--gold);
       white-space: nowrap;
     }
-    .meter { width: 110px; height: 3px; background: rgba(255,255,255,0.14); overflow: hidden; }
+    .meter { width: 110px; height: 3px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
     .meter i { display: block; height: 100%; width: 0%; background: var(--gold); }
 
+    /* Phone & Tablet */
     @media (max-width: 820px) {
       .menu-btn { display: grid; place-items: center; }
       .nav-links {
@@ -220,26 +273,38 @@
         border-bottom: 1px solid var(--line);
       }
       .nav-links.open { display: flex; }
-      .hud-left { position: relative; left: auto; top: auto; padding: calc(82px + var(--safe-top)) 18px 16px; max-width: none; }
-      .stop { min-height: 72svh; justify-content: center; align-items: center; }
+      .hud-left {
+        position: relative;
+        left: auto; top: auto;
+        padding: calc(84px + var(--safe-top)) 18px 20px;
+        max-width: none;
+      }
+      .stop {
+        min-height: 62svh;
+        justify-content: center;
+        align-items: center;
+        padding-bottom: 24px;
+      }
+      .card { padding: 20px; }
     }
   </style>
 </head>
 <body>
   <div class="stage" aria-hidden="true">
+    <div class="stage-poster"></div>
     <video id="bg-video" muted playsinline loop preload="metadata" poster="assets/images/pyramid-poster.jpg">
       <source src="assets/video/pyramid-approach.mp4" type="video/mp4">
     </video>
   </div>
 
   <header class="nav">
-    <strong>COLLIN // 2027</strong>
+    <a class="brand" href="#apex">COLLIN <span>// 2027</span></a>
     <nav class="nav-links" id="nav-links">
       <a href="#apex">01 Core</a>
       <a href="#calel">02 CALEL AI</a>
       <a href="#vault">03 Creator Vault</a>
-      <a href="#signal">04 Signal</a>
       <a href="#academics">05 Academics</a>
+      <a href="#signal">04 Signal</a>
     </nav>
     <button class="menu-btn" id="menu-btn" aria-label="Menu">☰</button>
   </header>
@@ -248,7 +313,7 @@
     <h1>Collin Linus Bachwa</h1>
     <div class="role">Computer Systems Technician · Toronto</div>
     <p class="quote">“Market yourself! Or else you will die like a memory not a scar.”</p>
-    <div class="gpa-badge">Fall 2026 Academics: 3.76 GPA · T141</div>
+    <div class="gpa-badge">Fall 2026 GPA: 3.76 / 4.0 · T141</div>
   </aside>
 
   <main class="approach">
@@ -256,7 +321,7 @@
       <div class="card">
         <div class="tag">01 // The Apex (Core)</div>
         <h2>Approach the Pyramid</h2>
-        <p>Scroll down the causeway to move closer to the portal, or jump straight to a checkpoint.</p>
+        <p>Scroll down the causeway to move closer to the portal, or jump straight to any waypoint above.</p>
       </div>
     </section>
 
@@ -264,7 +329,7 @@
       <div class="card">
         <div class="tag">02 // CALEL AI Lab</div>
         <h2>CALEL AI</h2>
-        <p>Full-stack AI assistant on Render with Python, Node.js, Tavily live search, and Supabase.</p>
+        <p>Full-stack AI assistant deployed on Render with Python, Node.js, Tavily live web search, and Supabase.</p>
         <a class="btn" href="https://collin-portfolio-calel.onrender.com/calel/" target="_blank" rel="noopener">↗ Launch Live App</a>
       </div>
     </section>
@@ -274,6 +339,10 @@
         <div class="tag">03 // Creator Vault</div>
         <h2>@collin_b17</h2>
         <p>33.5K views in 30 days · 85% audience aged 18–34.</p>
+        <div class="media-grid">
+          <img src="assets/images/collin-frame-1.webp" alt="Collin tech workspace frame" loading="lazy">
+          <img src="assets/images/collin-frame-2.webp" alt="Collin portrait frame" loading="lazy">
+        </div>
         <div class="chips"><span>Logitech Digital Nomad</span><span>Acting</span><span>Workspace</span></div>
       </div>
     </section>
@@ -284,7 +353,7 @@
         <h2>GPA 3.76 / 4.0</h2>
         <ul class="grades">
           <li><span>COMP1151 · IT Essentials</span><strong>A+</strong></li>
-          <li><span>COMP1236 · Computing Logic</span><strong>B+</strong></li>
+          <li><span>COMP1236 · Fundamentals of Computing Logic</span><strong>B+</strong></li>
           <li><span>COMP1238 · Data Management</span><strong>A+</strong></li>
           <li><span>COMP1234 · Web Development</span><strong>A+</strong></li>
           <li><span>COMM2000 · Communicating Across Contexts</span><strong>A+</strong></li>
@@ -308,29 +377,58 @@
   </div>
 
   <script>
+    // Mobile menu
     const menuBtn = document.getElementById("menu-btn");
     const navLinks = document.getElementById("nav-links");
     menuBtn.addEventListener("click", () => navLinks.classList.toggle("open"));
     navLinks.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => navLinks.classList.remove("open")));
 
+    // Fade-and-rise card reveals
+    const cards = document.querySelectorAll(".card");
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) entry.target.classList.add("in-view");
+      });
+    }, { threshold: 0.22 });
+    cards.forEach((c) => observer.observe(c));
+
+    // Smooth lerped video scrubbing on desktop; clean poster zoom on mobile
     const video = document.getElementById("bg-video");
     const pct = document.getElementById("pct");
     const fill = document.getElementById("meter-fill");
-    const allowScrub = window.matchMedia("(min-width: 821px) and (prefers-reduced-motion: no-preference)").matches;
+    const isDesktop = window.matchMedia("(min-width: 821px) and (prefers-reduced-motion: no-preference)").matches;
 
-    if (allowScrub) video.pause();
+    let targetProgress = 0;
+    let currentProgress = 0;
 
-    function onScroll() {
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      const p = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
-      pct.textContent = `APPROACH · ${Math.round(p * 100)}%`;
-      fill.style.width = `${p * 100}%`;
-      if (allowScrub && video.readyState >= 2 && Number.isFinite(video.duration)) {
-        video.currentTime = p * video.duration;
-      }
+    if (isDesktop) {
+      video.addEventListener("canplay", () => {
+        video.classList.add("ready");
+        video.pause();
+      }, { once: true });
     }
-    window.addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
+
+    function updateScroll() {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      targetProgress = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+      pct.textContent = `APPROACH · ${Math.round(targetProgress * 100)}%`;
+      fill.style.width = `${targetProgress * 100}%`;
+    }
+
+    function tick() {
+      currentProgress += (targetProgress - currentProgress) * 0.08;
+      if (isDesktop && video.readyState >= 2 && Number.isFinite(video.duration)) {
+        const nextTime = currentProgress * video.duration;
+        if (Math.abs(video.currentTime - nextTime) > 0.016) {
+          video.currentTime = nextTime;
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+
+    window.addEventListener("scroll", updateScroll, { passive: true });
+    updateScroll();
+    requestAnimationFrame(tick);
   </script>
 </body>
 </html>
