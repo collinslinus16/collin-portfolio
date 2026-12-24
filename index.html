@@ -2,114 +2,228 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#050608">
   <title>Collin Linus Bachwa — 2027 Portfolio</title>
   <style>
     :root {
+      --bg: #050608;
       --gold: #e5be52;
       --gold-hi: #fff2be;
-      --line: rgba(229, 190, 82, 0.36);
+      --line: rgba(229, 190, 82, 0.34);
       --ink: #f6f3ea;
       --muted: #a9a497;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bot: env(safe-area-inset-bottom, 0px);
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { width: 100%; height: 100%; overflow: hidden; background: #050608; color: var(--ink); font-family: "Segoe UI", Arial, sans-serif; }
-    #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
 
+    /* Top Bar */
     .topbar {
-      position: fixed; top: 0; left: 0; right: 0; height: 48px; z-index: 20;
-      display: flex; align-items: center; justify-content: space-between; padding: 0 24px;
-      background: rgba(8, 9, 12, 0.78); border-bottom: 1px solid rgba(229, 190, 82, 0.24);
-      backdrop-filter: blur(10px); font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase;
+      position: fixed; top: 0; left: 0; right: 0;
+      height: calc(52px + var(--safe-top));
+      padding: var(--safe-top) clamp(14px, 3vw, 28px) 0;
+      z-index: 30;
+      display: flex; align-items: center; justify-content: space-between;
+      background: rgba(8, 9, 12, 0.8);
+      border-bottom: 1px solid rgba(229, 190, 82, 0.24);
+      backdrop-filter: blur(12px);
+      font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase;
     }
-    .topbar-nav { display: flex; gap: 18px; }
+    .brand { font-weight: 800; color: var(--ink); white-space: nowrap; }
+    .brand em { font-style: normal; color: var(--gold); }
+    .topbar-nav { display: flex; gap: 18px; align-items: center; }
     .topbar-nav button {
-      background: none; border: 0; color: var(--ink); font: inherit; letter-spacing: inherit;
-      text-transform: inherit; cursor: pointer; padding: 4px 0; border-bottom: 1px solid transparent;
+      background: none; border: 0; color: var(--ink);
+      font: inherit; letter-spacing: inherit; text-transform: inherit;
+      cursor: pointer; padding: 6px 2px; border-bottom: 1px solid transparent; transition: 0.2s;
     }
     .topbar-nav button.active, .topbar-nav button:hover { color: var(--gold); border-bottom-color: var(--gold); }
-    .topbar-links a { color: var(--gold); text-decoration: none; margin-left: 12px; font-weight: 700; }
+    .topbar-links { display: flex; align-items: center; gap: 12px; }
+    .topbar-links a { color: var(--gold); text-decoration: none; font-weight: 700; }
+    .menu-btn {
+      display: none; width: 38px; height: 38px; border-radius: 50%;
+      border: 1px solid var(--line); background: rgba(15, 17, 23, 0.85);
+      color: var(--gold); font-size: 18px; cursor: pointer;
+    }
 
-    .bracket { position: fixed; width: 24px; height: 24px; border-color: rgba(229, 190, 82, 0.55); z-index: 15; pointer-events: none; }
-    .tl { top: 58px; left: 14px; border-top: 2px solid; border-left: 2px solid; }
-    .tr { top: 58px; right: 14px; border-top: 2px solid; border-right: 2px solid; }
-    .bl { bottom: 40px; left: 14px; border-bottom: 2px solid; border-left: 2px solid; }
-    .br { bottom: 40px; right: 14px; border-bottom: 2px solid; border-right: 2px solid; }
+    /* Corner Brackets */
+    .bracket { position: fixed; width: 22px; height: 22px; border-color: rgba(229, 190, 82, 0.5); z-index: 15; pointer-events: none; }
+    .tl { top: calc(62px + var(--safe-top)); left: 14px; border-top: 2px solid; border-left: 2px solid; }
+    .tr { top: calc(62px + var(--safe-top)); right: 14px; border-top: 2px solid; border-right: 2px solid; }
+    .bl { bottom: calc(40px + var(--safe-bot)); left: 14px; border-bottom: 2px solid; border-left: 2px solid; }
+    .br { bottom: calc(40px + var(--safe-bot)); right: 14px; border-bottom: 2px solid; border-right: 2px solid; }
 
-    .hero { position: fixed; left: 48px; top: 24%; z-index: 10; max-width: 540px; pointer-events: none; }
-    .hero h1 { font-size: clamp(32px, 4.2vw, 58px); font-weight: 900; letter-spacing: -0.03em; line-height: 0.98; text-shadow: 0 10px 34px #000; }
-    .hero .sub { margin-top: 8px; font-size: 12px; letter-spacing: 0.2em; color: var(--gold); font-weight: 700; }
-    .hero .q { margin-top: 6px; font-family: Georgia, serif; font-style: italic; font-size: 14px; color: rgba(246, 243, 234, 0.88); }
+    /* Hero Overlay */
+    .hero {
+      position: fixed; left: clamp(18px, 4vw, 52px); top: clamp(74px, 21vh, 23vh);
+      z-index: 10; max-width: min(540px, calc(100vw - 36px)); pointer-events: none;
+    }
+    .hero h1 {
+      font-size: clamp(28px, 4.4vw, 58px); font-weight: 900;
+      letter-spacing: -0.03em; line-height: 0.98;
+      text-shadow: 0 10px 34px #000;
+    }
+    .hero .sub { margin-top: 8px; font-size: clamp(10px, 1.1vw, 12px); letter-spacing: 0.18em; color: var(--gold); font-weight: 700; }
+    .hero .q { margin-top: 6px; font-family: Georgia, serif; font-style: italic; font-size: clamp(12px, 1.2vw, 14px); color: rgba(246, 243, 234, 0.88); }
 
+    /* Floating Labels (desktop/tablet) */
     .tag {
       position: fixed; z-index: 12; transform: translate(-50%, -50%);
-      background: rgba(10, 12, 16, 0.82); border: 1px solid var(--line); color: var(--gold);
-      padding: 5px 10px; font-size: 10px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase;
-      cursor: pointer; backdrop-filter: blur(8px);
+      background: rgba(10, 12, 16, 0.84); border: 1px solid var(--line); color: var(--gold);
+      padding: 6px 11px; font-size: 10px; font-weight: 800; letter-spacing: 0.15em; text-transform: uppercase;
+      cursor: pointer; backdrop-filter: blur(8px); transition: 0.2s;
+      white-space: nowrap;
     }
-    .tag:hover { border-color: var(--gold-hi); color: var(--gold-hi); }
+    .tag:hover { border-color: var(--gold-hi); color: var(--gold-hi); transform: translate(-50%, -56%); }
 
-    .launch {
-      position: fixed; left: 50%; top: 55%; z-index: 12;
-      padding: 9px 14px; background: rgba(10, 12, 16, 0.88); border: 1px solid var(--gold);
-      color: var(--gold-hi); text-decoration: none; font-size: 10px; font-weight: 800; letter-spacing: 0.14em;
-      box-shadow: 0 0 26px rgba(229, 190, 82, 0.25);
+    /* Quick Action Strip */
+    .quick-bar {
+      position: fixed; left: 50%; bottom: calc(44px + var(--safe-bot));
+      transform: translateX(-50%); z-index: 18;
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 14px;
+      background: rgba(8, 9, 12, 0.84);
+      border: 1px solid rgba(229, 190, 82, 0.34);
+      backdrop-filter: blur(10px);
+      max-width: calc(100vw - 28px);
     }
+    .quick-bar .hint { text-align: center; }
+    .quick-bar strong { display: block; font-size: 10px; letter-spacing: 0.22em; color: var(--gold); }
+    .quick-bar span { font-size: 9px; letter-spacing: 0.12em; color: var(--muted); white-space: nowrap; }
+    .launch-mini {
+      padding: 8px 12px; background: var(--gold); color: #050608;
+      text-decoration: none; font-size: 9px; font-weight: 900; letter-spacing: 0.12em;
+      text-transform: uppercase; white-space: nowrap;
+    }
+    .launch-mini:hover { background: var(--gold-hi); }
 
+    /* Creator Vault Floating Cards */
     .vault-stack {
-      position: fixed; right: 7.5%; top: 47%; z-index: 12; display: flex; gap: 8px;
-      transform: perspective(900px) rotateY(-16deg) rotateX(6deg);
+      position: fixed; right: clamp(18px, 6vw, 7%); top: 47%;
+      z-index: 12; display: flex; gap: 8px;
+      transform: perspective(900px) rotateY(-14deg) rotateX(6deg);
+      transition: 0.25s;
     }
     .vcard {
       width: 96px; height: 132px; padding: 7px; cursor: pointer;
       background: linear-gradient(170deg, rgba(30, 33, 42, 0.94), rgba(9, 10, 14, 0.96));
-      border: 1px solid rgba(229, 190, 82, 0.55); display: flex; flex-direction: column; justify-content: space-between;
+      border: 1px solid rgba(229, 190, 82, 0.55);
+      display: flex; flex-direction: column; justify-content: space-between;
       box-shadow: 0 14px 30px rgba(0, 0, 0, 0.75);
+      transition: transform 0.25s, border-color 0.25s;
     }
+    .vcard:hover { transform: translateY(-8px); border-color: var(--gold-hi); }
     .vcard .thumb {
       height: 74px; border: 1px solid rgba(229, 190, 82, 0.25);
       background: radial-gradient(circle at 60% 30%, rgba(229, 190, 82, 0.35), transparent 60%), #12151d;
-      display: grid; place-items: center; font-size: 9px; font-weight: 800; color: var(--gold); letter-spacing: 0.1em;
+      display: grid; place-items: center; font-size: 9px; font-weight: 800; color: var(--gold); letter-spacing: 0.08em;
     }
     .vcard strong { font-size: 10px; }
     .vcard span { font-size: 9px; color: var(--gold); }
 
-    .hud-bottom {
-      position: fixed; left: 50%; bottom: 46px; transform: translateX(-50%); z-index: 12;
-      text-align: center; padding: 7px 18px; background: rgba(8, 9, 12, 0.8);
-      border: 1px solid rgba(229, 190, 82, 0.32); backdrop-filter: blur(8px);
+    /* Mobile Joystick */
+    .dpad {
+      display: none; position: fixed; left: 16px; bottom: calc(108px + var(--safe-bot));
+      z-index: 18; width: 104px; height: 104px;
+      grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 4px;
     }
-    .hud-bottom strong { display: block; font-size: 11px; letter-spacing: 0.22em; color: var(--gold); }
-    .hud-bottom span { font-size: 9px; letter-spacing: 0.14em; color: var(--muted); }
+    .dpad button {
+      background: rgba(12, 14, 19, 0.78); border: 1px solid var(--line);
+      color: var(--gold); font-size: 14px; font-weight: 700; border-radius: 6px;
+      touch-action: manipulation;
+    }
+    .dpad .empty { visibility: hidden; }
 
+    /* Footer */
     .foot {
-      position: fixed; left: 0; right: 0; bottom: 0; height: 30px; z-index: 20;
-      display: flex; align-items: center; justify-content: space-between; padding: 0 20px;
-      background: rgba(6, 7, 9, 0.92); border-top: 1px solid rgba(229, 190, 82, 0.2);
-      font-size: 9px; letter-spacing: 0.16em; color: var(--muted); text-transform: uppercase;
+      position: fixed; left: 0; right: 0; bottom: 0;
+      height: calc(30px + var(--safe-bot));
+      padding: 0 20px var(--safe-bot);
+      z-index: 20;
+      display: flex; align-items: center; justify-content: space-between;
+      background: rgba(6, 7, 9, 0.92);
+      border-top: 1px solid rgba(229, 190, 82, 0.2);
+      font-size: 9px; letter-spacing: 0.14em; color: var(--muted); text-transform: uppercase;
     }
 
+    /* Drawer */
+    .drawer-backdrop {
+      position: fixed; inset: 0; z-index: 35;
+      background: rgba(4, 5, 8, 0.6); opacity: 0; visibility: hidden; transition: 0.25s;
+    }
+    .drawer-backdrop.open { opacity: 1; visibility: visible; }
     .drawer {
-      position: fixed; top: 48px; right: 0; bottom: 30px; width: min(410px, 94vw); z-index: 30;
-      background: rgba(11, 13, 18, 0.96); border-left: 1px solid var(--gold); padding: 24px;
-      transform: translateX(105%); transition: transform 0.32s ease; overflow-y: auto; backdrop-filter: blur(16px);
+      position: fixed; top: calc(52px + var(--safe-top)); right: 0; bottom: calc(30px + var(--safe-bot));
+      width: min(420px, 100vw); z-index: 40;
+      background: rgba(11, 13, 18, 0.96); border-left: 1px solid var(--gold);
+      padding: 24px; transform: translateX(104%);
+      transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+      overflow-y: auto; backdrop-filter: blur(18px);
+      touch-action: pan-y;
     }
     .drawer.open { transform: translateX(0); }
     .drawer-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; color: var(--gold); font-size: 10px; font-weight: 800; letter-spacing: 0.18em; }
-    .drawer-top button { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--gold); font-size: 18px; cursor: pointer; }
-    .gpa-badge { display: inline-block; margin: 10px 0 14px; padding: 5px 10px; border: 1px solid var(--gold); color: var(--gold); font-size: 11px; font-weight: 800; }
+    .drawer-top button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--gold); font-size: 18px; cursor: pointer; }
+    .gpa-badge { display: inline-block; margin: 10px 0 14px; padding: 6px 12px; border: 1px solid var(--gold); color: var(--gold); font-size: 11px; font-weight: 800; }
     .grades { list-style: none; display: grid; gap: 8px; }
-    .grades li { display: flex; justify-content: space-between; padding: 9px 11px; background: rgba(255,255,255,0.03); border: 1px solid rgba(229,190,82,0.18); font-size: 12px; }
+    .grades li { display: flex; justify-content: space-between; gap: 10px; padding: 10px 12px; background: rgba(255,255,255,0.03); border: 1px solid rgba(229,190,82,0.2); font-size: 12px; }
     .grades strong { color: var(--gold); }
-    .cta-btn { display: inline-block; margin-top: 16px; padding: 10px 16px; background: var(--gold); color: #08090c; text-decoration: none; font-size: 10px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; }
+    .cta-btn { display: inline-block; margin-top: 16px; padding: 11px 18px; background: var(--gold); color: #050608; text-decoration: none; font-size: 10px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; }
+
+    /* Tablet */
+    @media (max-width: 980px) {
+      .topbar-nav {
+        position: fixed; top: calc(52px + var(--safe-top)); left: 0; right: 0;
+        flex-direction: column; align-items: stretch; gap: 0;
+        background: rgba(8, 9, 12, 0.96); border-bottom: 1px solid var(--line);
+        padding: 10px 20px; display: none;
+      }
+      .topbar-nav.open { display: flex; }
+      .topbar-nav button { text-align: left; padding: 12px 0; border-bottom: 1px solid rgba(229,190,82,0.14); }
+      .menu-btn { display: grid; place-items: center; }
+      .vault-stack { right: 20px; top: auto; bottom: calc(108px + var(--safe-bot)); transform: none; }
+      .vcard { width: 82px; height: 112px; }
+      .vcard .thumb { height: 58px; }
+      .tag { display: none; }
+    }
+
+    /* Phone */
+    @media (max-width: 640px) {
+      .hero { top: calc(68px + var(--safe-top)); }
+      .hero .q { display: none; }
+      .vault-stack { display: none; }
+      .dpad { display: grid; }
+      .quick-bar { bottom: calc(38px + var(--safe-bot)); width: calc(100vw - 24px); justify-content: space-between; }
+      .quick-bar span { display: none; }
+      .foot { font-size: 8px; }
+      .drawer {
+        top: auto; left: 0; right: 0; bottom: 0;
+        height: 76vh; width: 100vw;
+        border-left: 0; border-top: 1px solid var(--gold);
+        border-radius: 16px 16px 0 0;
+        transform: translateY(104%);
+      }
+      .drawer.open { transform: translateY(0); }
+    }
   </style>
 </head>
 <body>
-  <canvas id="c"></canvas>
+  <canvas id="c" aria-label="Interactive 3D Obsidian Grid scene"></canvas>
 
   <header class="topbar">
-    <div>COLLIN LINUS BACHWA — 2027 PORTFOLIO</div>
-    <nav class="topbar-nav">
+    <div class="brand">COLLIN <em>// 2027</em></div>
+    <nav class="topbar-nav" id="nav">
       <button class="active" data-panel="core">01 // CORE</button>
       <button data-panel="calel">02 // CALEL AI</button>
       <button data-panel="vault">03 // CREATOR VAULT</button>
@@ -119,6 +233,7 @@
     <div class="topbar-links">
       <a href="https://github.com/collinslinus16" target="_blank" rel="noopener">GH</a>
       <a href="https://www.instagram.com/collin_b17" target="_blank" rel="noopener">IG</a>
+      <button class="menu-btn" id="menu-btn" aria-label="Toggle menu">☰</button>
     </div>
   </header>
 
@@ -132,9 +247,7 @@
 
   <button class="tag" style="left:60%;top:29%;" data-panel="calel">02 // CALEL AI LAB</button>
   <button class="tag" style="left:76%;top:41%;" data-panel="vault">03 // CREATOR VAULT</button>
-  <button class="tag" style="left:87%;top:23%;" data-panel="academics">04 // SIGNAL TOWER · 3.76</button>
-
-  <a class="launch" href="https://collin-portfolio-calel.onrender.com/calel/" target="_blank" rel="noopener">↗ LAUNCH LIVE APP</a>
+  <button class="tag" style="left:87%;top:23%;" data-panel="academics">05 // 3.76 GPA</button>
 
   <div class="vault-stack">
     <div class="vcard" data-panel="vault"><div class="thumb">SETUP</div><strong>Tech Desk</strong><span>Reel</span></div>
@@ -142,16 +255,27 @@
     <div class="vcard" data-panel="academics"><div class="thumb">3.76 GPA</div><strong>Fall 2026</strong><span>4×A+ · 1×B+</span></div>
   </div>
 
-  <div class="hud-bottom">
-    <strong>SPIDERBALL</strong>
-    <span>[W][A][S][D] TO DRIVE / SCROLL TO TOUR</span>
+  <!-- Mobile D-Pad -->
+  <div class="dpad" aria-label="SpiderBall controls">
+    <div class="empty"></div><button data-dir="w">▲</button><div class="empty"></div>
+    <button data-dir="a">◀</button><button data-panel="academics" style="font-size:10px;">GPA</button><button data-dir="d">▶</button>
+    <div class="empty"></div><button data-dir="s">▼</button><div class="empty"></div>
+  </div>
+
+  <div class="quick-bar">
+    <div class="hint">
+      <strong>SPIDERBALL</strong>
+      <span>WASD / ARROWS · DRAG OR TAP TO MOVE</span>
+    </div>
+    <a class="launch-mini" href="https://collin-portfolio-calel.onrender.com/calel/" target="_blank" rel="noopener">↗ CALEL AI</a>
   </div>
 
   <footer class="foot">
-    <div>GRID COORDINATES: 43.6532° N, 79.3832° W — TORONTO</div>
-    <div>MODE: INTERACTIVE 3D EXP</div>
+    <div>43.6532° N, 79.3832° W — TORONTO</div>
+    <div>INTERACTIVE 3D · 3.76 GPA</div>
   </footer>
 
+  <div class="drawer-backdrop" id="backdrop"></div>
   <aside class="drawer" id="drawer" aria-hidden="true">
     <div class="drawer-top">
       <span id="drawer-tag">05 // ACADEMICS</span>
@@ -175,49 +299,46 @@
     import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
     import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 
+    const isMobile = window.innerWidth < 768;
     const canvas = document.getElementById("c");
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.15;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x06070a);
-    scene.fog = new THREE.FogExp2(0x06070a, 0.032);
+    scene.background = new THREE.Color(0x050609);
+    scene.fog = new THREE.FogExp2(0x050609, 0.03);
 
-    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 120);
-    camera.position.set(0, 6.4, 15.5);
-    camera.lookAt(0.8, 0.5, 0);
+    const camera = new THREE.PerspectiveCamera(isMobile ? 54 : 42, window.innerWidth / window.innerHeight, 0.1, 120);
+    const camGoal = { pos: new THREE.Vector3(0, 6.4, 15.8), look: new THREE.Vector3(0.5, 0.4, -0.6) };
+    camera.position.copy(camGoal.pos);
 
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
-    scene.add(new THREE.AmbientLight(0x28251c, 1.2));
+    scene.add(new THREE.AmbientLight(0x2d291f, 1.3));
     const key = new THREE.DirectionalLight(0xffe6a3, 2.8);
     key.position.set(8, 14, 10);
     scene.add(key);
-    const rim = new THREE.PointLight(0xe5be52, 18, 28);
-    rim.position.set(-4.5, 3.2, -2);
+    const rim = new THREE.PointLight(0xe5be52, 20, 30);
+    rim.position.set(-4.2, 3.2, -2);
     scene.add(rim);
 
-    // Liquid-gold caustic floor shader
+    // Animated caustic gold floor
     const floorMat = new THREE.ShaderMaterial({
       uniforms: { uTime: { value: 0 } },
-      vertexShader: `
-        varying vec2 vUv;
-        void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
-      `,
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
       fragmentShader: `
-        uniform float uTime;
-        varying vec2 vUv;
+        uniform float uTime; varying vec2 vUv;
         void main() {
           vec2 p = (vUv - 0.5) * 18.0;
           float r = length(p);
           float w = sin(p.x * 1.4 + uTime * 1.6) * cos(p.y * 1.4 - uTime * 1.2);
-          float caustic = smoothstep(0.55, 0.98, 0.5 + 0.5 * sin(r * 2.2 - uTime * 2.4 + w * 2.0));
-          vec3 col = mix(vec3(0.03, 0.035, 0.045), vec3(0.88, 0.70, 0.25), caustic * 0.42);
-          float fade = 1.0 - smoothstep(4.5, 11.5, r);
+          float c = smoothstep(0.55, 0.98, 0.5 + 0.5 * sin(r * 2.2 - uTime * 2.4 + w * 2.0));
+          vec3 col = mix(vec3(0.025, 0.03, 0.04), vec3(0.9, 0.72, 0.27), c * 0.45);
+          float fade = 1.0 - smoothstep(4.5, 11.8, r);
           gl_FragColor = vec4(col * fade, 1.0);
         }
       `
@@ -227,10 +348,10 @@
     floor.position.y = -1.2;
     scene.add(floor);
 
-    const obsidian = new THREE.MeshStandardMaterial({ color: 0x111318, metalness: 0.55, roughness: 0.35 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xe5be52, metalness: 0.92, roughness: 0.22, emissive: 0x4b3607, emissiveIntensity: 0.45 });
+    const obsidian = new THREE.MeshStandardMaterial({ color: 0x111318, metalness: 0.58, roughness: 0.34 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xe5be52, metalness: 0.92, roughness: 0.2, emissive: 0x4b3607, emissiveIntensity: 0.5 });
 
-    // Islands
+    // Islands + energy rails
     const islands = [
       [-4.2, -0.4, -2.0, 5.2, 1.6, 5.2],
       [2.6, 0.1, -3.5, 4.0, 1.2, 3.6],
@@ -241,22 +362,56 @@
       const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), obsidian);
       m.position.set(x, y, z);
       scene.add(m);
-      const trim = new THREE.Mesh(new THREE.BoxGeometry(sx + 0.08, 0.08, sz + 0.08), goldMat);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(sx + 0.09, 0.08, sz + 0.09), goldMat);
       trim.position.set(x, y + sy * 0.5, z);
       scene.add(trim);
     });
 
-    // Core glowing prism
+    const railCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-4.2, 0.45, -2.0),
+      new THREE.Vector3(0.0, 0.25, 2.0),
+      new THREE.Vector3(2.6, 0.72, -3.5),
+      new THREE.Vector3(5.4, 0.52, 0.6),
+      new THREE.Vector3(8.2, 2.35, -6.5)
+    ]);
+    const rail = new THREE.Mesh(
+      new THREE.TubeGeometry(railCurve, 64, 0.045, 8, false),
+      new THREE.MeshBasicMaterial({ color: 0xffe49c })
+    );
+    scene.add(rail);
+
+    // Core Prism + Gyro Rings
     const prism = new THREE.Mesh(new THREE.OctahedronGeometry(1.75, 0), goldMat);
     prism.scale.set(0.85, 1.45, 0.85);
     prism.position.set(-4.2, 2.2, -2.0);
     scene.add(prism);
 
+    const ringGeo = new THREE.TorusGeometry(2.45, 0.035, 10, 64);
+    const ring1 = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xe5be52 }));
+    ring1.position.copy(prism.position);
+    scene.add(ring1);
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(2.85, 0.025, 10, 64), new THREE.MeshBasicMaterial({ color: 0xfff2be }));
+    ring2.position.copy(prism.position);
+    scene.add(ring2);
+
+    // Floating gold dust particles
+    const count = isMobile ? 160 : 320;
+    const pPos = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      pPos[i * 3] = (Math.random() - 0.5) * 28;
+      pPos[i * 3 + 1] = Math.random() * 10 - 1;
+      pPos[i * 3 + 2] = (Math.random() - 0.5) * 24;
+    }
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
+    const particles = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0xffe49c, size: 0.09, transparent: true, opacity: 0.78 }));
+    scene.add(particles);
+
     // SpiderBall mech
     const spider = new THREE.Group();
     spider.position.set(0.2, 0.2, 2.4);
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.25, 0.55, 7), obsidian);
-    spider.add(body);
+    const targetPos = new THREE.Vector3(0.2, 0.2, 2.4);
+    spider.add(new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.25, 0.55, 7), obsidian));
     const visor = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.12, 0.25), new THREE.MeshBasicMaterial({ color: 0xfff2be }));
     visor.position.set(0, 0.05, 1.05);
     spider.add(visor);
@@ -265,51 +420,99 @@
     for (let i = 0; i < 6; i++) {
       const side = i < 3 ? -1 : 1;
       const row = (i % 3) - 1;
-      const legGroup = new THREE.Group();
-      legGroup.position.set(side * 0.9, 0, row * 0.55);
-      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.35, 8), goldMat);
-      upper.rotation.z = side * 0.85;
-      upper.position.set(side * 0.52, 0.35, 0);
-      const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.05, 1.45, 8), obsidian);
-      lower.rotation.z = -side * 0.35;
-      lower.position.set(side * 1.12, -0.35, 0);
-      legGroup.add(upper, lower);
-      spider.add(legGroup);
-      legs.push({ legGroup, i });
+      const g = new THREE.Group();
+      g.position.set(side * 0.9, 0, row * 0.55);
+      const u = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.35, 8), goldMat);
+      u.rotation.z = side * 0.85; u.position.set(side * 0.52, 0.35, 0);
+      const l = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.05, 1.45, 8), obsidian);
+      l.rotation.z = -side * 0.35; l.position.set(side * 1.12, -0.35, 0);
+      g.add(u, l);
+      spider.add(g);
+      legs.push({ g, i });
     }
     scene.add(spider);
 
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
-    composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.52, 0.4, 0.78));
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), isMobile ? 0.35 : 0.5, 0.4, 0.78));
 
+    // Controls: keyboard, mobile d-pad, pointer parallax & tap-to-move
     const keys = {};
-    let scrollTour = 0;
+    const mouse = { x: 0, y: 0 };
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
     window.addEventListener("keydown", (e) => { keys[e.key.toLowerCase()] = true; });
     window.addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
-    window.addEventListener("wheel", (e) => { scrollTour = THREE.MathUtils.clamp(scrollTour + e.deltaY * 0.0012, -1, 1); }, { passive: true });
+    window.addEventListener("pointermove", (e) => {
+      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = (e.clientY / window.innerHeight) * 2 - 1;
+    });
+
+    canvas.addEventListener("pointerdown", (e) => {
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObject(floor);
+      if (hits.length) {
+        targetPos.x = THREE.MathUtils.clamp(hits[0].point.x, -5.8, 6.4);
+        targetPos.z = THREE.MathUtils.clamp(hits[0].point.z, -4.0, 5.4);
+      }
+    });
+
+    document.querySelectorAll("[data-dir]").forEach((btn) => {
+      const k = btn.dataset.dir;
+      btn.addEventListener("pointerdown", () => { keys[k] = true; });
+      btn.addEventListener("pointerup", () => { keys[k] = false; });
+      btn.addEventListener("pointerleave", () => { keys[k] = false; });
+    });
+
+    const camPresets = {
+      core: { pos: new THREE.Vector3(0, 6.4, 15.8), look: new THREE.Vector3(-0.6, 0.8, -1.2) },
+      calel: { pos: new THREE.Vector3(2.8, 4.8, 6.2), look: new THREE.Vector3(2.6, 0.8, -3.5) },
+      vault: { pos: new THREE.Vector3(7.4, 5.2, 9.6), look: new THREE.Vector3(5.2, 0.5, 0.4) },
+      contact: { pos: new THREE.Vector3(9.4, 5.8, 1.5), look: new THREE.Vector3(8.2, 1.5, -6.5) },
+      academics: { pos: new THREE.Vector3(-1.4, 5.6, 12.2), look: new THREE.Vector3(-3.2, 1.2, -2.0) }
+    };
 
     const clock = new THREE.Clock();
+    const curLook = new THREE.Vector3(0.5, 0.4, -0.6);
+
     function animate() {
       const t = clock.getElapsedTime();
       floorMat.uniforms.uTime.value = t;
+
       prism.rotation.y = t * 0.55;
       prism.position.y = 2.2 + Math.sin(t * 1.8) * 0.16;
+      ring1.rotation.set(t * 0.45, t * 0.3, 0);
+      ring2.rotation.set(-t * 0.32, 0, t * 0.4);
+      particles.rotation.y = t * 0.03;
 
-      const sp = 0.09;
-      if (keys.w || keys.arrowup) spider.position.z -= sp;
-      if (keys.s || keys.arrowdown) spider.position.z += sp;
-      if (keys.a || keys.arrowleft) spider.position.x -= sp;
-      if (keys.d || keys.arrowright) spider.position.x += sp;
-      spider.position.x = THREE.MathUtils.clamp(spider.position.x, -5.5, 6.2);
-      spider.position.z = THREE.MathUtils.clamp(spider.position.z, -3.5, 5.2);
+      const sp = 0.12;
+      if (keys.w || keys.arrowup) targetPos.z -= sp;
+      if (keys.s || keys.arrowdown) targetPos.z += sp;
+      if (keys.a || keys.arrowleft) targetPos.x -= sp;
+      if (keys.d || keys.arrowright) targetPos.x += sp;
+      targetPos.x = THREE.MathUtils.clamp(targetPos.x, -5.8, 6.4);
+      targetPos.z = THREE.MathUtils.clamp(targetPos.z, -4.0, 5.4);
 
-      legs.forEach(({ legGroup, i }) => {
-        legGroup.rotation.x = Math.sin(t * 6.5 + i * 1.1) * 0.18;
+      const dx = targetPos.x - spider.position.x;
+      const dz = targetPos.z - spider.position.z;
+      const moving = Math.hypot(dx, dz) > 0.04;
+      spider.position.x += dx * 0.08;
+      spider.position.z += dz * 0.08;
+      if (moving) spider.rotation.y = Math.atan2(dx, dz);
+
+      legs.forEach(({ g, i }) => {
+        g.rotation.x = Math.sin(t * (moving ? 11 : 4) + i * 1.1) * (moving ? 0.32 : 0.08);
       });
 
-      camera.position.x = scrollTour * 3.2 + Math.sin(t * 0.22) * 0.35;
-      camera.lookAt(0.6 + scrollTour * 1.4, 0.5, -1.0);
+      camera.position.lerp(
+        new THREE.Vector3(camGoal.pos.x + mouse.x * 0.75, camGoal.pos.y - mouse.y * 0.35, camGoal.pos.z),
+        0.05
+      );
+      curLook.lerp(camGoal.look, 0.06);
+      camera.lookAt(curLook);
 
       composer.render();
       requestAnimationFrame(animate);
@@ -323,29 +526,49 @@
       composer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    // Drawer wiring
+    // Drawer + Mobile Menu
+    const nav = document.getElementById("nav");
     const drawer = document.getElementById("drawer");
+    const backdrop = document.getElementById("backdrop");
     const tag = document.getElementById("drawer-tag");
     const bodyEl = document.getElementById("drawer-body");
+
     const panels = {
-      core: { t: "01 // CORE", h: `<h2>Collin Linus Bachwa</h2><p style="color:#a9a497;margin-top:8px;line-height:1.6;">Computer Systems Technician (T141) at George Brown Polytechnic, Toronto.</p><a class="cta-btn" href="mailto:collinslinus16@gmail.com">Email Collin</a>` },
-      calel: { t: "02 // CALEL AI LAB", h: `<h2>CALEL AI</h2><p style="color:#a9a497;margin-top:8px;line-height:1.6;">Python + Node.js assistant on Render with Tavily search and Supabase.</p><a class="cta-btn" href="https://collin-portfolio-calel.onrender.com/calel/" target="_blank" rel="noopener">Launch Live App ↗</a>` },
-      vault: { t: "03 // CREATOR VAULT", h: `<h2>Creator Vault</h2><p style="color:#a9a497;margin-top:8px;line-height:1.6;">Logitech Digital Nomad workspace feature, tech setups, and on-camera reels.</p><a class="cta-btn" href="https://www.instagram.com/collin_b17" target="_blank" rel="noopener">Open Instagram ↗</a>` },
-      contact: { t: "04 // SIGNAL TOWER", h: `<h2>Contact</h2><p style="color:#a9a497;margin-top:8px;line-height:1.6;">Open for Summer 2027 IT/systems opportunities and creator campaigns.</p><a class="cta-btn" href="mailto:collinslinus16@gmail.com">collinslinus16@gmail.com</a>` },
+      core: { t: "01 // CORE", h: `<h2>Collin Linus Bachwa</h2><p style="color:#a9a497;margin-top:8px;line-height:1.6;">Computer Systems Technician (T141) student at George Brown Polytechnic, builder of CALEL AI, and on-camera storyteller in Toronto.</p><a class="cta-btn" href="mailto:collinslinus16@gmail.com">Email Collin</a>` },
+      calel: { t: "02 // CALEL AI LAB", h: `<h2>CALEL AI</h2><p style="color:#a9a497;margin-top:8px;line-height:1.6;">Full-stack AI assistant deployed on Render with Python, Node.js, Tavily live search, and Supabase.</p><a class="cta-btn" href="https://collin-portfolio-calel.onrender.com/calel/" target="_blank" rel="noopener">Launch Live App ↗</a>` },
+      vault: { t: "03 // CREATOR VAULT", h: `<h2>Creator Vault</h2><p style="color:#a9a497;margin-top:8px;line-height:1.6;">Logitech Digital Nomad workspace feature, tech setups, and on-camera reels for @collin_b17.</p><a class="cta-btn" href="https://www.instagram.com/collin_b17" target="_blank" rel="noopener">Open Instagram ↗</a>` },
+      contact: { t: "04 // SIGNAL TOWER", h: `<h2>Contact</h2><p style="color:#a9a497;margin-top:8px;line-height:1.6;">Open for Summer 2027 IT/systems opportunities and creator campaigns in Toronto.</p><a class="cta-btn" href="mailto:collinslinus16@gmail.com">collinslinus16@gmail.com</a>` },
       academics: { t: "05 // ACADEMICS", h: `<h2>Fall 2026 Results</h2><div class="gpa-badge">GPA: 3.76 / 4.0 · T141</div><ul class="grades"><li><span>COMP1151 · IT Essentials</span><strong>A+</strong></li><li><span>COMP1236 · Fundamentals of Computing Logic</span><strong>B+</strong></li><li><span>COMP1238 · Data Management</span><strong>A+</strong></li><li><span>COMP1234 · Web Development</span><strong>A+</strong></li><li><span>COMM2000 · Communicating Across Contexts</span><strong>A+</strong></li></ul>` }
     };
 
+    function openPanel(key) {
+      const p = panels[key] || panels.academics;
+      tag.textContent = p.t;
+      bodyEl.innerHTML = p.h;
+      drawer.classList.add("open");
+      backdrop.classList.add("open");
+      drawer.setAttribute("aria-hidden", "false");
+      nav.classList.remove("open");
+      document.querySelectorAll(".topbar-nav button").forEach((b) => b.classList.toggle("active", b.dataset.panel === key));
+      if (camPresets[key]) {
+        camGoal.pos.copy(camPresets[key].pos);
+        camGoal.look.copy(camPresets[key].look);
+      }
+    }
+
+    function closePanel() {
+      drawer.classList.remove("open");
+      backdrop.classList.remove("open");
+      drawer.setAttribute("aria-hidden", "true");
+    }
+
     document.querySelectorAll("[data-panel]").forEach((el) => {
-      el.addEventListener("click", () => {
-        const key = el.dataset.panel;
-        const p = panels[key] || panels.academics;
-        tag.textContent = p.t;
-        bodyEl.innerHTML = p.h;
-        drawer.classList.add("open");
-        document.querySelectorAll(".topbar-nav button").forEach((b) => b.classList.toggle("active", b.dataset.panel === key));
-      });
+      el.addEventListener("click", () => openPanel(el.dataset.panel));
     });
-    document.getElementById("drawer-close").addEventListener("click", () => drawer.classList.remove("open"));
+    document.getElementById("drawer-close").addEventListener("click", closePanel);
+    backdrop.addEventListener("click", closePanel);
+    document.getElementById("menu-btn").addEventListener("click", () => nav.classList.toggle("open"));
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePanel(); });
   </script>
 </body>
 </html>
