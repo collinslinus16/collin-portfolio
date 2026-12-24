@@ -6,626 +6,346 @@
   <title>Collin Linus Bachwa — 2027 Portfolio</title>
   <style>
     :root {
-      --bg: #08090c;
-      --panel: rgba(15, 17, 23, 0.82);
-      --gold: #e2b94b;
-      --gold-bright: #fff0b8;
-      --line: rgba(226, 185, 75, 0.36);
-      --text: #f5f2ea;
-      --muted: #a6a298;
+      --gold: #e5be52;
+      --gold-hi: #fff2be;
+      --line: rgba(229, 190, 82, 0.36);
+      --ink: #f6f3ea;
+      --muted: #a9a497;
     }
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body {
-      width: 100%;
-      height: 100%;
-      background: #050608;
-      color: var(--text);
-      font-family: "Segoe UI", Arial, Helvetica, sans-serif;
-      overflow: hidden;
-    }
-    .viewport {
-      position: relative;
-      width: 100vw;
-      height: 100vh;
-      background:
-        radial-gradient(circle at 30% 34%, rgba(226, 185, 75, 0.16), transparent 36%),
-        radial-gradient(circle at 72% 45%, rgba(226, 185, 75, 0.09), transparent 40%),
-        linear-gradient(180deg, #07080b 0%, #0d0f14 55%, #060709 100%);
-    }
-    /* Top HUD */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #050608; color: var(--ink); font-family: "Segoe UI", Arial, sans-serif; }
+    #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
     .topbar {
-      position: absolute;
-      top: 0; left: 0; right: 0;
-      height: 52px;
-      z-index: 20;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 28px;
-      background: rgba(8, 9, 12, 0.78);
-      border-bottom: 1px solid rgba(226, 185, 75, 0.22);
-      backdrop-filter: blur(10px);
-      font-size: 11px;
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
+      position: fixed; top: 0; left: 0; right: 0; height: 48px; z-index: 20;
+      display: flex; align-items: center; justify-content: space-between; padding: 0 24px;
+      background: rgba(8, 9, 12, 0.78); border-bottom: 1px solid rgba(229, 190, 82, 0.24);
+      backdrop-filter: blur(10px); font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase;
     }
-    .topbar-left { color: var(--muted); font-weight: 700; }
-    .topbar-nav { display: flex; gap: 22px; align-items: center; }
+    .topbar-nav { display: flex; gap: 18px; }
     .topbar-nav button {
-      background: none;
-      border: none;
-      color: var(--text);
-      font: inherit;
-      letter-spacing: inherit;
-      text-transform: inherit;
-      cursor: pointer;
-      padding: 6px 2px;
-      border-bottom: 1px solid transparent;
-      transition: 0.2s;
+      background: none; border: 0; color: var(--ink); font: inherit; letter-spacing: inherit;
+      text-transform: inherit; cursor: pointer; padding: 4px 0; border-bottom: 1px solid transparent;
     }
-    .topbar-nav button:hover,
-    .topbar-nav button.active {
-      color: var(--gold);
-      border-bottom-color: var(--gold);
-    }
-    .topbar-icons { display: flex; gap: 14px; color: var(--gold); font-size: 13px; }
-    .topbar-icons a { color: inherit; text-decoration: none; }
+    .topbar-nav button.active, .topbar-nav button:hover { color: var(--gold); border-bottom-color: var(--gold); }
+    .topbar-links a { color: var(--gold); text-decoration: none; margin-left: 12px; font-weight: 700; }
 
-    /* Gold corner brackets */
-    .frame-bracket {
-      position: fixed;
-      width: 28px; height: 28px;
-      border-color: rgba(226, 185, 75, 0.55);
-      z-index: 15;
-      pointer-events: none;
-    }
-    .tl { top: 62px; left: 14px; border-top: 2px solid; border-left: 2px solid; }
-    .tr { top: 62px; right: 14px; border-top: 2px solid; border-right: 2px solid; }
-    .bl { bottom: 42px; left: 14px; border-bottom: 2px solid; border-left: 2px solid; }
-    .br { bottom: 42px; right: 14px; border-bottom: 2px solid; border-right: 2px solid; }
+    .bracket { position: fixed; width: 24px; height: 24px; border-color: rgba(229, 190, 82, 0.55); z-index: 15; pointer-events: none; }
+    .tl { top: 58px; left: 14px; border-top: 2px solid; border-left: 2px solid; }
+    .tr { top: 58px; right: 14px; border-top: 2px solid; border-right: 2px solid; }
+    .bl { bottom: 40px; left: 14px; border-bottom: 2px solid; border-left: 2px solid; }
+    .br { bottom: 40px; right: 14px; border-bottom: 2px solid; border-right: 2px solid; }
 
-    #scene {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      display: block;
-      z-index: 1;
+    .hero { position: fixed; left: 48px; top: 24%; z-index: 10; max-width: 540px; pointer-events: none; }
+    .hero h1 { font-size: clamp(32px, 4.2vw, 58px); font-weight: 900; letter-spacing: -0.03em; line-height: 0.98; text-shadow: 0 10px 34px #000; }
+    .hero .sub { margin-top: 8px; font-size: 12px; letter-spacing: 0.2em; color: var(--gold); font-weight: 700; }
+    .hero .q { margin-top: 6px; font-family: Georgia, serif; font-style: italic; font-size: 14px; color: rgba(246, 243, 234, 0.88); }
+
+    .tag {
+      position: fixed; z-index: 12; transform: translate(-50%, -50%);
+      background: rgba(10, 12, 16, 0.82); border: 1px solid var(--line); color: var(--gold);
+      padding: 5px 10px; font-size: 10px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase;
+      cursor: pointer; backdrop-filter: blur(8px);
+    }
+    .tag:hover { border-color: var(--gold-hi); color: var(--gold-hi); }
+
+    .launch {
+      position: fixed; left: 50%; top: 55%; z-index: 12;
+      padding: 9px 14px; background: rgba(10, 12, 16, 0.88); border: 1px solid var(--gold);
+      color: var(--gold-hi); text-decoration: none; font-size: 10px; font-weight: 800; letter-spacing: 0.14em;
+      box-shadow: 0 0 26px rgba(229, 190, 82, 0.25);
     }
 
-    /* Hero Title Overlay */
-    .hero-hud {
-      position: absolute;
-      left: 56px;
-      top: 25%;
-      z-index: 10;
-      max-width: 560px;
-      pointer-events: none;
+    .vault-stack {
+      position: fixed; right: 7.5%; top: 47%; z-index: 12; display: flex; gap: 8px;
+      transform: perspective(900px) rotateY(-16deg) rotateX(6deg);
     }
-    .hero-hud h1 {
-      font-size: clamp(34px, 4.4vw, 62px);
-      font-weight: 900;
-      letter-spacing: -0.03em;
-      line-height: 0.98;
-      text-transform: uppercase;
-      text-shadow: 0 8px 36px rgba(0, 0, 0, 0.9);
+    .vcard {
+      width: 96px; height: 132px; padding: 7px; cursor: pointer;
+      background: linear-gradient(170deg, rgba(30, 33, 42, 0.94), rgba(9, 10, 14, 0.96));
+      border: 1px solid rgba(229, 190, 82, 0.55); display: flex; flex-direction: column; justify-content: space-between;
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.75);
     }
-    .hero-hud .role {
-      margin-top: 10px;
-      font-size: 13px;
-      font-weight: 700;
-      letter-spacing: 0.2em;
-      color: var(--gold);
-      text-transform: uppercase;
+    .vcard .thumb {
+      height: 74px; border: 1px solid rgba(229, 190, 82, 0.25);
+      background: radial-gradient(circle at 60% 30%, rgba(229, 190, 82, 0.35), transparent 60%), #12151d;
+      display: grid; place-items: center; font-size: 9px; font-weight: 800; color: var(--gold); letter-spacing: 0.1em;
     }
-    .hero-hud .quote {
-      margin-top: 8px;
-      font-family: Georgia, serif;
-      font-style: italic;
-      font-size: 15px;
-      color: rgba(245, 242, 234, 0.88);
+    .vcard strong { font-size: 10px; }
+    .vcard span { font-size: 9px; color: var(--gold); }
+
+    .hud-bottom {
+      position: fixed; left: 50%; bottom: 46px; transform: translateX(-50%); z-index: 12;
+      text-align: center; padding: 7px 18px; background: rgba(8, 9, 12, 0.8);
+      border: 1px solid rgba(229, 190, 82, 0.32); backdrop-filter: blur(8px);
+    }
+    .hud-bottom strong { display: block; font-size: 11px; letter-spacing: 0.22em; color: var(--gold); }
+    .hud-bottom span { font-size: 9px; letter-spacing: 0.14em; color: var(--muted); }
+
+    .foot {
+      position: fixed; left: 0; right: 0; bottom: 0; height: 30px; z-index: 20;
+      display: flex; align-items: center; justify-content: space-between; padding: 0 20px;
+      background: rgba(6, 7, 9, 0.92); border-top: 1px solid rgba(229, 190, 82, 0.2);
+      font-size: 9px; letter-spacing: 0.16em; color: var(--muted); text-transform: uppercase;
     }
 
-    /* Floating Hologram Labels */
-    .node-tag {
-      position: absolute;
-      z-index: 12;
-      transform: translate(-50%, -50%);
-      background: rgba(10, 12, 16, 0.84);
-      border: 1px solid var(--line);
-      color: var(--gold);
-      padding: 6px 12px;
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
-      cursor: pointer;
-      backdrop-filter: blur(8px);
-      box-shadow: 0 0 24px rgba(226, 185, 75, 0.18);
-      transition: 0.2s;
-      white-space: nowrap;
-    }
-    .node-tag:hover {
-      border-color: var(--gold-bright);
-      color: var(--gold-bright);
-      transform: translate(-50%, -54%);
-    }
-
-    /* Creator Vault Cards */
-    .vault-cards {
-      position: absolute;
-      right: 9.5%;
-      top: 49%;
-      z-index: 11;
-      display: flex;
-      gap: 10px;
-      transform: perspective(900px) rotateY(-14deg) rotateX(6deg);
-    }
-    .vault-card {
-      width: 106px;
-      height: 146px;
-      background: linear-gradient(165deg, rgba(28, 31, 40, 0.94), rgba(9, 10, 14, 0.96));
-      border: 1px solid rgba(226, 185, 75, 0.55);
-      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.75), 0 0 18px rgba(226, 185, 75, 0.16);
-      padding: 8px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      cursor: pointer;
-      transition: 0.25s;
-    }
-    .vault-card:hover { transform: translateY(-8px); border-color: var(--gold-bright); }
-    .vault-thumb {
-      height: 82px;
-      border: 1px solid rgba(226, 185, 75, 0.28);
-      background:
-        radial-gradient(circle at 65% 35%, rgba(226, 185, 75, 0.35), transparent 55%),
-        linear-gradient(135deg, #1b202b, #0c0e13);
-      display: grid;
-      place-items: center;
-      color: var(--gold);
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: 0.1em;
-    }
-    .vault-card strong { font-size: 10px; color: var(--text); letter-spacing: 0.05em; }
-    .vault-card span { font-size: 9px; color: var(--gold); }
-
-    /* Launch Live App CTA */
-    .launch-cta {
-      position: absolute;
-      left: 51%;
-      top: 56%;
-      z-index: 12;
-      display: inline-flex;
-      flex-direction: column;
-      gap: 2px;
-      padding: 10px 16px;
-      background: rgba(11, 13, 18, 0.9);
-      border: 1px solid var(--gold);
-      color: var(--gold-bright);
-      text-decoration: none;
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      box-shadow: 0 0 28px rgba(226, 185, 75, 0.25);
-    }
-    .launch-cta small { color: var(--muted); font-size: 9px; letter-spacing: 0.08em; }
-
-    /* Bottom SpiderBall HUD */
-    .spider-hud {
-      position: absolute;
-      left: 50%;
-      bottom: 54px;
-      transform: translateX(-50%);
-      z-index: 12;
-      text-align: center;
-      background: rgba(8, 9, 12, 0.78);
-      border: 1px solid rgba(226, 185, 75, 0.3);
-      padding: 8px 22px;
-      backdrop-filter: blur(8px);
-    }
-    .spider-hud strong {
-      display: block;
-      font-size: 12px;
-      letter-spacing: 0.22em;
-      color: var(--gold);
-    }
-    .spider-hud span {
-      font-size: 10px;
-      letter-spacing: 0.14em;
-      color: var(--muted);
-      text-transform: uppercase;
-    }
-
-    /* Footer bar */
-    .footerbar {
-      position: absolute;
-      left: 0; right: 0; bottom: 0;
-      height: 34px;
-      z-index: 20;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 24px;
-      background: rgba(6, 7, 9, 0.92);
-      border-top: 1px solid rgba(226, 185, 75, 0.2);
-      font-size: 10px;
-      letter-spacing: 0.16em;
-      color: var(--muted);
-      text-transform: uppercase;
-    }
-
-    /* Drawer for 05 // Academics & Nodes */
     .drawer {
-      position: fixed;
-      top: 52px; right: 0; bottom: 34px;
-      width: min(420px, 94vw);
-      z-index: 30;
-      background: rgba(11, 13, 18, 0.96);
-      border-left: 1px solid var(--gold);
-      padding: 28px;
-      transform: translateX(104%);
-      transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-      overflow-y: auto;
-      backdrop-filter: blur(16px);
+      position: fixed; top: 48px; right: 0; bottom: 30px; width: min(410px, 94vw); z-index: 30;
+      background: rgba(11, 13, 18, 0.96); border-left: 1px solid var(--gold); padding: 24px;
+      transform: translateX(105%); transition: transform 0.32s ease; overflow-y: auto; backdrop-filter: blur(16px);
     }
     .drawer.open { transform: translateX(0); }
-    .drawer-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
-    .drawer-tag { color: var(--gold); font-size: 11px; font-weight: 800; letter-spacing: 0.18em; }
-    .drawer-close {
-      width: 34px; height: 34px; border-radius: 50%;
-      border: 1px solid var(--line); background: none; color: var(--gold); font-size: 18px; cursor: pointer;
-    }
-    .drawer h2 { font-size: 28px; margin-bottom: 8px; }
-    .drawer-gpa {
-      display: inline-block;
-      margin: 8px 0 18px;
-      padding: 6px 12px;
-      border: 1px solid var(--gold);
-      color: var(--gold);
-      font-size: 12px;
-      font-weight: 800;
-      letter-spacing: 0.12em;
-    }
-    .grade-list { list-style: none; display: grid; gap: 10px; margin-top: 10px; }
-    .grade-list li {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 10px 12px;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(226, 185, 75, 0.18);
-      font-size: 13px;
-    }
-    .grade-list strong { color: var(--gold); font-size: 14px; }
-    .drawer-btn {
-      display: inline-block;
-      margin-top: 20px;
-      padding: 12px 18px;
-      background: var(--gold);
-      color: #08090c;
-      text-decoration: none;
-      font-size: 11px;
-      font-weight: 900;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-    }
+    .drawer-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; color: var(--gold); font-size: 10px; font-weight: 800; letter-spacing: 0.18em; }
+    .drawer-top button { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--gold); font-size: 18px; cursor: pointer; }
+    .gpa-badge { display: inline-block; margin: 10px 0 14px; padding: 5px 10px; border: 1px solid var(--gold); color: var(--gold); font-size: 11px; font-weight: 800; }
+    .grades { list-style: none; display: grid; gap: 8px; }
+    .grades li { display: flex; justify-content: space-between; padding: 9px 11px; background: rgba(255,255,255,0.03); border: 1px solid rgba(229,190,82,0.18); font-size: 12px; }
+    .grades strong { color: var(--gold); }
+    .cta-btn { display: inline-block; margin-top: 16px; padding: 10px 16px; background: var(--gold); color: #08090c; text-decoration: none; font-size: 10px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; }
   </style>
 </head>
 <body>
-  <div class="viewport">
-    <header class="topbar">
-      <div class="topbar-left">COLLIN LINUS BACHWA — 2027 PORTFOLIO</div>
-      <nav class="topbar-nav">
-        <button class="active" data-open="core">01 // CORE</button>
-        <button data-open="calel">02 // CALEL AI</button>
-        <button data-open="vault">03 // CREATOR VAULT</button>
-        <button data-open="contact">04 // CONTACT</button>
-        <button data-open="academics">05 // ACADEMICS</button>
-      </nav>
-      <div class="topbar-icons">
-        <a href="https://github.com/collinslinus16" target="_blank" rel="noopener" title="GitHub">GH</a>
-        <a href="https://www.instagram.com/collin_b17" target="_blank" rel="noopener" title="Instagram">IG</a>
-      </div>
-    </header>
+  <canvas id="c"></canvas>
 
-    <div class="frame-bracket tl"></div>
-    <div class="frame-bracket tr"></div>
-    <div class="frame-bracket bl"></div>
-    <div class="frame-bracket br"></div>
-
-    <canvas id="scene"></canvas>
-
-    <div class="hero-hud">
-      <h1>COLLIN LINUS BACHWA</h1>
-      <div class="role">COMPUTER SYSTEMS TECHNICIAN · TORONTO</div>
-      <div class="quote">Market yourself! Or else you will die like a memory not a scar.</div>
+  <header class="topbar">
+    <div>COLLIN LINUS BACHWA — 2027 PORTFOLIO</div>
+    <nav class="topbar-nav">
+      <button class="active" data-panel="core">01 // CORE</button>
+      <button data-panel="calel">02 // CALEL AI</button>
+      <button data-panel="vault">03 // CREATOR VAULT</button>
+      <button data-panel="contact">04 // CONTACT</button>
+      <button data-panel="academics">05 // ACADEMICS</button>
+    </nav>
+    <div class="topbar-links">
+      <a href="https://github.com/collinslinus16" target="_blank" rel="noopener">GH</a>
+      <a href="https://www.instagram.com/collin_b17" target="_blank" rel="noopener">IG</a>
     </div>
+  </header>
 
-    <button class="node-tag" style="left: 61%; top: 28%;" data-open="calel">02 // CALEL AI LAB</button>
-    <button class="node-tag" style="left: 77%; top: 41%;" data-open="vault">03 // CREATOR VAULT</button>
-    <button class="node-tag" style="left: 88%; top: 24%;" data-open="academics">04 // SIGNAL &amp; 3.76 GPA</button>
+  <div class="bracket tl"></div><div class="bracket tr"></div><div class="bracket bl"></div><div class="bracket br"></div>
 
-    <a class="launch-cta" href="https://collin-portfolio-calel.onrender.com/calel/" target="_blank" rel="noopener">
-      <span>↗ LAUNCH LIVE APP</span>
-      <small>CALEL AI · RENDER</small>
-    </a>
-
-    <div class="vault-cards">
-      <div class="vault-card" data-open="vault">
-        <div class="vault-thumb">DESK SETUP</div>
-        <strong>Tech Workspace</strong>
-        <span>Creator Reel</span>
-      </div>
-      <div class="vault-card" data-open="vault">
-        <div class="vault-thumb">LOGITECH</div>
-        <strong>Digital Nomad</strong>
-        <span>Featured</span>
-      </div>
-      <div class="vault-card" data-open="academics">
-        <div class="vault-thumb">GPA 3.76</div>
-        <strong>Fall 2026 T141</strong>
-        <span>4× A+ · 1× B+</span>
-      </div>
-    </div>
-
-    <div class="spider-hud">
-      <strong>SPIDERBALL</strong>
-      <span>[W][A][S][D] TO DRIVE / SCROLL TO TOUR</span>
-    </div>
-
-    <footer class="footerbar">
-      <div>GRID COORDINATES: 43.6532° N, 79.3832° W — TORONTO</div>
-      <div>MODE: INTERACTIVE 3D EXP</div>
-    </footer>
-
-    <aside class="drawer" id="drawer" aria-hidden="true">
-      <div class="drawer-top">
-        <span class="drawer-tag" id="drawer-tag">05 // ACADEMICS</span>
-        <button class="drawer-close" id="drawer-close" aria-label="Close">×</button>
-      </div>
-      <div id="drawer-body"></div>
-    </aside>
+  <div class="hero">
+    <h1>COLLIN LINUS BACHWA</h1>
+    <div class="sub">COMPUTER SYSTEMS TECHNICIAN · TORONTO</div>
+    <div class="q">Market yourself! Or else you will die like a memory not a scar.</div>
   </div>
 
-  <script>
-    const canvas = document.getElementById("scene");
-    const ctx = canvas.getContext("2d");
-    let w = 0, h = 0;
+  <button class="tag" style="left:60%;top:29%;" data-panel="calel">02 // CALEL AI LAB</button>
+  <button class="tag" style="left:76%;top:41%;" data-panel="vault">03 // CREATOR VAULT</button>
+  <button class="tag" style="left:87%;top:23%;" data-panel="academics">04 // SIGNAL TOWER · 3.76</button>
 
-    function resize() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      w = canvas.width = Math.floor(window.innerWidth * dpr);
-      h = canvas.height = Math.floor(window.innerHeight * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  <a class="launch" href="https://collin-portfolio-calel.onrender.com/calel/" target="_blank" rel="noopener">↗ LAUNCH LIVE APP</a>
+
+  <div class="vault-stack">
+    <div class="vcard" data-panel="vault"><div class="thumb">SETUP</div><strong>Tech Desk</strong><span>Reel</span></div>
+    <div class="vcard" data-panel="vault"><div class="thumb">LOGITECH</div><strong>Digital Nomad</strong><span>Featured</span></div>
+    <div class="vcard" data-panel="academics"><div class="thumb">3.76 GPA</div><strong>Fall 2026</strong><span>4×A+ · 1×B+</span></div>
+  </div>
+
+  <div class="hud-bottom">
+    <strong>SPIDERBALL</strong>
+    <span>[W][A][S][D] TO DRIVE / SCROLL TO TOUR</span>
+  </div>
+
+  <footer class="foot">
+    <div>GRID COORDINATES: 43.6532° N, 79.3832° W — TORONTO</div>
+    <div>MODE: INTERACTIVE 3D EXP</div>
+  </footer>
+
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer-top">
+      <span id="drawer-tag">05 // ACADEMICS</span>
+      <button id="drawer-close" aria-label="Close">×</button>
+    </div>
+    <div id="drawer-body"></div>
+  </aside>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
     }
-    window.addEventListener("resize", resize);
-    resize();
+  }
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+    import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+    import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+    import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+    import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 
-    // SpiderBall drive controls
+    const canvas = document.getElementById("c");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x06070a);
+    scene.fog = new THREE.FogExp2(0x06070a, 0.032);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 120);
+    camera.position.set(0, 6.4, 15.5);
+    camera.lookAt(0.8, 0.5, 0);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+    scene.add(new THREE.AmbientLight(0x28251c, 1.2));
+    const key = new THREE.DirectionalLight(0xffe6a3, 2.8);
+    key.position.set(8, 14, 10);
+    scene.add(key);
+    const rim = new THREE.PointLight(0xe5be52, 18, 28);
+    rim.position.set(-4.5, 3.2, -2);
+    scene.add(rim);
+
+    // Liquid-gold caustic floor shader
+    const floorMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        varying vec2 vUv;
+        void main() {
+          vec2 p = (vUv - 0.5) * 18.0;
+          float r = length(p);
+          float w = sin(p.x * 1.4 + uTime * 1.6) * cos(p.y * 1.4 - uTime * 1.2);
+          float caustic = smoothstep(0.55, 0.98, 0.5 + 0.5 * sin(r * 2.2 - uTime * 2.4 + w * 2.0));
+          vec3 col = mix(vec3(0.03, 0.035, 0.045), vec3(0.88, 0.70, 0.25), caustic * 0.42);
+          float fade = 1.0 - smoothstep(4.5, 11.5, r);
+          gl_FragColor = vec4(col * fade, 1.0);
+        }
+      `
+    });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 46), floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -1.2;
+    scene.add(floor);
+
+    const obsidian = new THREE.MeshStandardMaterial({ color: 0x111318, metalness: 0.55, roughness: 0.35 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xe5be52, metalness: 0.92, roughness: 0.22, emissive: 0x4b3607, emissiveIntensity: 0.45 });
+
+    // Islands
+    const islands = [
+      [-4.2, -0.4, -2.0, 5.2, 1.6, 5.2],
+      [2.6, 0.1, -3.5, 4.0, 1.2, 3.6],
+      [5.4, -0.2, 0.6, 4.8, 1.4, 4.2],
+      [8.2, 1.2, -6.5, 2.4, 2.2, 2.4]
+    ];
+    islands.forEach(([x, y, z, sx, sy, sz]) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), obsidian);
+      m.position.set(x, y, z);
+      scene.add(m);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(sx + 0.08, 0.08, sz + 0.08), goldMat);
+      trim.position.set(x, y + sy * 0.5, z);
+      scene.add(trim);
+    });
+
+    // Core glowing prism
+    const prism = new THREE.Mesh(new THREE.OctahedronGeometry(1.75, 0), goldMat);
+    prism.scale.set(0.85, 1.45, 0.85);
+    prism.position.set(-4.2, 2.2, -2.0);
+    scene.add(prism);
+
+    // SpiderBall mech
+    const spider = new THREE.Group();
+    spider.position.set(0.2, 0.2, 2.4);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.25, 0.55, 7), obsidian);
+    spider.add(body);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.12, 0.25), new THREE.MeshBasicMaterial({ color: 0xfff2be }));
+    visor.position.set(0, 0.05, 1.05);
+    spider.add(visor);
+
+    const legs = [];
+    for (let i = 0; i < 6; i++) {
+      const side = i < 3 ? -1 : 1;
+      const row = (i % 3) - 1;
+      const legGroup = new THREE.Group();
+      legGroup.position.set(side * 0.9, 0, row * 0.55);
+      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.35, 8), goldMat);
+      upper.rotation.z = side * 0.85;
+      upper.position.set(side * 0.52, 0.35, 0);
+      const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.05, 1.45, 8), obsidian);
+      lower.rotation.z = -side * 0.35;
+      lower.position.set(side * 1.12, -0.35, 0);
+      legGroup.add(upper, lower);
+      spider.add(legGroup);
+      legs.push({ legGroup, i });
+    }
+    scene.add(spider);
+
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.52, 0.4, 0.78));
+
     const keys = {};
+    let scrollTour = 0;
     window.addEventListener("keydown", (e) => { keys[e.key.toLowerCase()] = true; });
     window.addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
+    window.addEventListener("wheel", (e) => { scrollTour = THREE.MathUtils.clamp(scrollTour + e.deltaY * 0.0012, -1, 1); }, { passive: true });
 
-    const spider = { x: 0.5, y: 0.67, vx: 0, vy: 0, phase: 0 };
+    const clock = new THREE.Clock();
+    function animate() {
+      const t = clock.getElapsedTime();
+      floorMat.uniforms.uTime.value = t;
+      prism.rotation.y = t * 0.55;
+      prism.position.y = 2.2 + Math.sin(t * 1.8) * 0.16;
 
-    function drawPrism(cx, cy, r, t) {
-      ctx.save();
-      ctx.translate(cx, cy);
-      const glow = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 2.4);
-      glow.addColorStop(0, "rgba(255, 240, 184, 0.92)");
-      glow.addColorStop(0.28, "rgba(226, 185, 75, 0.45)");
-      glow.addColorStop(1, "rgba(226, 185, 75, 0)");
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(0, 0, r * 2.4, 0, Math.PI * 2);
-      ctx.fill();
+      const sp = 0.09;
+      if (keys.w || keys.arrowup) spider.position.z -= sp;
+      if (keys.s || keys.arrowdown) spider.position.z += sp;
+      if (keys.a || keys.arrowleft) spider.position.x -= sp;
+      if (keys.d || keys.arrowright) spider.position.x += sp;
+      spider.position.x = THREE.MathUtils.clamp(spider.position.x, -5.5, 6.2);
+      spider.position.z = THREE.MathUtils.clamp(spider.position.z, -3.5, 5.2);
 
-      const rot = Math.sin(t * 0.8) * 0.14;
-      ctx.rotate(rot);
-      ctx.strokeStyle = "#fff0b8";
-      ctx.fillStyle = "rgba(226, 185, 75, 0.22)";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, -r * 1.45);
-      ctx.lineTo(r * 0.95, 0);
-      ctx.lineTo(0, r * 1.45);
-      ctx.lineTo(-r * 0.95, 0);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(0, -r * 1.45);
-      ctx.lineTo(0, r * 1.45);
-      ctx.moveTo(-r * 0.95, 0);
-      ctx.lineTo(r * 0.95, 0);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    function drawPlatform(x, y, rw, rh, lift) {
-      ctx.save();
-      ctx.translate(x, y - lift);
-      ctx.fillStyle = "#111319";
-      ctx.strokeStyle = "rgba(226, 185, 75, 0.55)";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(-rw, 0);
-      ctx.lineTo(0, -rh);
-      ctx.lineTo(rw, 0);
-      ctx.lineTo(0, rh);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Extruded obsidian base
-      ctx.fillStyle = "#08090c";
-      ctx.beginPath();
-      ctx.moveTo(-rw, 0);
-      ctx.lineTo(0, rh);
-      ctx.lineTo(0, rh + 34);
-      ctx.lineTo(-rw, 34);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-
-    function drawSpider(px, py, t) {
-      ctx.save();
-      ctx.translate(px, py);
-
-      // Gold leg joints
-      const legs = [
-        [-1, -0.35], [-1, 0.15], [-1, 0.65],
-        [1, -0.35],  [1, 0.15],  [1, 0.65]
-      ];
-      ctx.strokeStyle = "#e2b94b";
-      ctx.lineWidth = 4;
-      legs.forEach(([dir, spread], i) => {
-        const swing = Math.sin(t * 7 + i * 1.1) * 10;
-        const kx = dir * 38;
-        const ky = spread * 24 - 22 + swing * 0.4;
-        const fx = dir * 68;
-        const fy = spread * 38 + 26 + swing;
-        ctx.beginPath();
-        ctx.moveTo(dir * 16, spread * 10);
-        ctx.lineTo(kx, ky);
-        ctx.lineTo(fx, fy);
-        ctx.stroke();
-
-        ctx.fillStyle = "#fff0b8";
-        ctx.beginPath();
-        ctx.arc(fx, fy, 4, 0, Math.PI * 2);
-        ctx.fill();
+      legs.forEach(({ legGroup, i }) => {
+        legGroup.rotation.x = Math.sin(t * 6.5 + i * 1.1) * 0.18;
       });
 
-      // Carapace
-      ctx.fillStyle = "#12141a";
-      ctx.strokeStyle = "#e2b94b";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.ellipse(0, -6, 34, 22, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      camera.position.x = scrollTour * 3.2 + Math.sin(t * 0.22) * 0.35;
+      camera.lookAt(0.6 + scrollTour * 1.4, 0.5, -1.0);
 
-      // Visor slit
-      ctx.fillStyle = "#fff0b8";
-      ctx.fillRect(-16, -9, 32, 4);
-      ctx.restore();
+      composer.render();
+      requestAnimationFrame(animate);
     }
+    animate();
 
-    function frame(now) {
-      const t = now * 0.001;
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      ctx.clearRect(0, 0, vw, vh);
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      composer.setSize(window.innerWidth, window.innerHeight);
+    });
 
-      // Liquid gold ripple floor
-      for (let i = 0; i < 16; i++) {
-        const y = vh * 0.52 + i * 24;
-        const alpha = 0.06 + (i / 16) * 0.14;
-        ctx.strokeStyle = `rgba(226, 185, 75, ${alpha})`;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        for (let x = 0; x <= vw; x += 36) {
-          const wave = Math.sin(x * 0.012 + t * 2.1 + i * 0.55) * 6;
-          if (x === 0) ctx.moveTo(x, y + wave);
-          else ctx.lineTo(x, y + wave);
-        }
-        ctx.stroke();
-      }
-
-      // Gold circuit rails
-      ctx.strokeStyle = "rgba(226, 185, 75, 0.45)";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(vw * 0.27, vh * 0.55);
-      ctx.lineTo(vw * 0.5, vh * 0.72);
-      ctx.lineTo(vw * 0.74, vh * 0.58);
-      ctx.stroke();
-
-      // Obsidian islands
-      drawPlatform(vw * 0.27, vh * 0.54, 145, 58, 0);
-      drawPlatform(vw * 0.62, vh * 0.46, 125, 48, 12);
-      drawPlatform(vw * 0.77, vh * 0.62, 155, 62, 4);
-      drawPlatform(vw * 0.88, vh * 0.34, 76, 32, 22);
-
-      // Core prism
-      drawPrism(vw * 0.27, vh * 0.35, 56, t);
-
-      // Move SpiderBall
-      const accel = 0.0014;
-      if (keys["w"] || keys["arrowup"]) spider.vy -= accel;
-      if (keys["s"] || keys["arrowdown"]) spider.vy += accel;
-      if (keys["a"] || keys["arrowleft"]) spider.vx -= accel;
-      if (keys["d"] || keys["arrowright"]) spider.vx += accel;
-      spider.vx *= 0.92;
-      spider.vy *= 0.92;
-      spider.x = Math.max(0.18, Math.min(0.84, spider.x + spider.vx));
-      spider.y = Math.max(0.52, Math.min(0.82, spider.y + spider.vy));
-
-      drawSpider(spider.x * vw, spider.y * vh, t);
-      requestAnimationFrame(frame);
-    }
-    requestAnimationFrame(frame);
-
-    // Drawer content
+    // Drawer wiring
     const drawer = document.getElementById("drawer");
-    const drawerTag = document.getElementById("drawer-tag");
-    const drawerBody = document.getElementById("drawer-body");
-
+    const tag = document.getElementById("drawer-tag");
+    const bodyEl = document.getElementById("drawer-body");
     const panels = {
-      core: {
-        tag: "01 // CORE",
-        html: `<h2>Collin Linus Bachwa</h2><p style="color:#a6a298;line-height:1.6;">Computer Systems Technician (T141) at George Brown Polytechnic, creator of CALEL AI, and on-camera storyteller in Toronto.</p><a class="drawer-btn" href="mailto:collinslinus16@gmail.com">Email Collin</a>`
-      },
-      calel: {
-        tag: "02 // CALEL AI LAB",
-        html: `<h2>CALEL AI</h2><p style="color:#a6a298;line-height:1.6;">Full-stack AI assistant deployed on Render with Python, Node.js, Tavily live search, and Supabase.</p><a class="drawer-btn" href="https://collin-portfolio-calel.onrender.com/calel/" target="_blank" rel="noopener">Launch Live App ↗</a>`
-      },
-      vault: {
-        tag: "03 // CREATOR VAULT",
-        html: `<h2>Creator &amp; Brand Vault</h2><p style="color:#a6a298;line-height:1.6;">Workspace setups (Logitech Digital Nomad feature), acting reels, and tech campaigns for @collin_b17.</p><a class="drawer-btn" href="https://www.instagram.com/collin_b17" target="_blank" rel="noopener">Open Instagram ↗</a>`
-      },
-      contact: {
-        tag: "04 // SIGNAL TOWER",
-        html: `<h2>Connect</h2><p style="color:#a6a298;line-height:1.6;">Open for Summer 2027 IT/systems opportunities and creator partnerships in the GTA.</p><a class="drawer-btn" href="mailto:collinslinus16@gmail.com">collinslinus16@gmail.com</a>`
-      },
-      academics: {
-        tag: "05 // ACADEMICS",
-        html: `<h2>Fall 2026 Results</h2>
-          <div class="drawer-gpa">GPA: 3.76 / 4.0 · T141</div>
-          <ul class="grade-list">
-            <li><span>COMP1151 · IT Essentials</span><strong>A+</strong></li>
-            <li><span>COMP1236 · Fundamentals of Computing Logic</span><strong>B+</strong></li>
-            <li><span>COMP1238 · Data Management</span><strong>A+</strong></li>
-            <li><span>COMP1234 · Web Development</span><strong>A+</strong></li>
-            <li><span>COMM2000 · Communicating Across Contexts</span><strong>A+</strong></li>
-          </ul>`
-      }
+      core: { t: "01 // CORE", h: `<h2>Collin Linus Bachwa</h2><p style="color:#a9a497;margin-top:8px;line-height:1.6;">Computer Systems Technician (T141) at George Brown Polytechnic, Toronto.</p><a class="cta-btn" href="mailto:collinslinus16@gmail.com">Email Collin</a>` },
+      calel: { t: "02 // CALEL AI LAB", h: `<h2>CALEL AI</h2><p style="color:#a9a497;margin-top:8px;line-height:1.6;">Python + Node.js assistant on Render with Tavily search and Supabase.</p><a class="cta-btn" href="https://collin-portfolio-calel.onrender.com/calel/" target="_blank" rel="noopener">Launch Live App ↗</a>` },
+      vault: { t: "03 // CREATOR VAULT", h: `<h2>Creator Vault</h2><p style="color:#a9a497;margin-top:8px;line-height:1.6;">Logitech Digital Nomad workspace feature, tech setups, and on-camera reels.</p><a class="cta-btn" href="https://www.instagram.com/collin_b17" target="_blank" rel="noopener">Open Instagram ↗</a>` },
+      contact: { t: "04 // SIGNAL TOWER", h: `<h2>Contact</h2><p style="color:#a9a497;margin-top:8px;line-height:1.6;">Open for Summer 2027 IT/systems opportunities and creator campaigns.</p><a class="cta-btn" href="mailto:collinslinus16@gmail.com">collinslinus16@gmail.com</a>` },
+      academics: { t: "05 // ACADEMICS", h: `<h2>Fall 2026 Results</h2><div class="gpa-badge">GPA: 3.76 / 4.0 · T141</div><ul class="grades"><li><span>COMP1151 · IT Essentials</span><strong>A+</strong></li><li><span>COMP1236 · Fundamentals of Computing Logic</span><strong>B+</strong></li><li><span>COMP1238 · Data Management</span><strong>A+</strong></li><li><span>COMP1234 · Web Development</span><strong>A+</strong></li><li><span>COMM2000 · Communicating Across Contexts</span><strong>A+</strong></li></ul>` }
     };
 
-    document.querySelectorAll("[data-open]").forEach((el) => {
+    document.querySelectorAll("[data-panel]").forEach((el) => {
       el.addEventListener("click", () => {
-        const key = el.dataset.open;
+        const key = el.dataset.panel;
         const p = panels[key] || panels.academics;
-        drawerTag.textContent = p.tag;
-        drawerBody.innerHTML = p.html;
+        tag.textContent = p.t;
+        bodyEl.innerHTML = p.h;
         drawer.classList.add("open");
-        drawer.setAttribute("aria-hidden", "false");
-        document.querySelectorAll(".topbar-nav button").forEach((b) => {
-          b.classList.toggle("active", b.dataset.open === key);
-        });
+        document.querySelectorAll(".topbar-nav button").forEach((b) => b.classList.toggle("active", b.dataset.panel === key));
       });
     });
-
-    document.getElementById("drawer-close").addEventListener("click", () => {
-      drawer.classList.remove("open");
-      drawer.setAttribute("aria-hidden", "true");
-    });
+    document.getElementById("drawer-close").addEventListener("click", () => drawer.classList.remove("open"));
   </script>
 </body>
 </html>
