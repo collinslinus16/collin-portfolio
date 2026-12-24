@@ -9,7 +9,7 @@
   <style>
     :root {
       --bg: #07080c;
-      --panel: rgba(11, 13, 19, 0.84);
+      --panel: rgba(11, 13, 19, 0.86);
       --gold: #e5be52;
       --gold-hi: #fff0b8;
       --line: rgba(229, 190, 82, 0.3);
@@ -58,14 +58,16 @@
       filter: contrast(1.05) saturate(0.9);
     }
     .stage video.ready { opacity: 0.58; }
+
+    /* Heavy left scrim kills any baked-in background text behind hero HUD */
     .stage::after {
       content: "";
       position: absolute;
       inset: 0;
       z-index: 2;
       background:
-        linear-gradient(90deg, rgba(7, 8, 12, 0.92) 0%, rgba(7, 8, 12, 0.42) 52%, rgba(7, 8, 12, 0.84) 100%),
-        linear-gradient(180deg, rgba(7, 8, 12, 0.72) 0%, transparent 28%, rgba(7, 8, 12, 0.92) 100%);
+        linear-gradient(90deg, rgba(7, 8, 12, 0.97) 0%, rgba(7, 8, 12, 0.88) 38%, rgba(7, 8, 12, 0.28) 68%, rgba(7, 8, 12, 0.84) 100%),
+        linear-gradient(180deg, rgba(7, 8, 12, 0.72) 0%, transparent 25%, rgba(7, 8, 12, 0.92) 100%);
     }
 
     /* Top Navigation */
@@ -78,7 +80,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      background: rgba(7, 8, 12, 0.86);
+      background: rgba(7, 8, 12, 0.88);
       border-bottom: 1px solid var(--line);
       backdrop-filter: blur(14px);
       font-size: 10px;
@@ -140,7 +142,7 @@
     .badge {
       padding: 5px 10px;
       border: 1px solid var(--line);
-      background: rgba(10, 12, 17, 0.86);
+      background: rgba(10, 12, 17, 0.9);
       color: var(--gold-hi);
       font-size: 10px;
       font-weight: 700;
@@ -175,7 +177,7 @@
     }
     .btn:hover { transform: translateY(-2px); background: var(--gold-hi); }
     .btn-outline {
-      background: rgba(10, 12, 17, 0.72);
+      background: rgba(10, 12, 17, 0.78);
       color: var(--text);
       border: 1px solid var(--line);
     }
@@ -310,7 +312,7 @@
         left: 0; right: 0;
         flex-direction: column;
         padding: 12px 20px 18px;
-        background: rgba(7, 8, 12, 0.96);
+        background: rgba(7, 8, 12, 0.98);
         border-bottom: 1px solid var(--line);
       }
       .nav-links.open { display: flex; }
@@ -442,6 +444,7 @@
           <a class="btn" href="mailto:collinslinus16@gmail.com">Email Collin</a>
           <a class="btn-outline" href="resume.pdf" target="_blank" rel="noopener">Résumé PDF</a>
           <a class="btn-outline" href="https://github.com/collinslinus16" target="_blank" rel="noopener">GitHub</a>
+          <a class="btn-outline" href="https://www.instagram.com/collin_b17" target="_blank" rel="noopener">Instagram</a>
         </div>
         <p class="motto">“Market yourself! Or else you will die like a memory not a scar.”</p>
       </div>
