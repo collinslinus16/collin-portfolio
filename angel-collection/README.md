@@ -31,6 +31,14 @@ customer confirms payment on WhatsApp → Mama sends the dress.
   customers see them. Once Google Sheets is connected, the site can read the
   product list live from the Sheet instead.
 
+## Discounts (Punguzo)
+Mama can set a sale price or a discount % on any product in the owner area
+(edit product → "Bei ya punguzo" or "Punguzo %"). The shop then shows the
+old price struck through, the sale price, a "-20%" badge, and a "Punguzo"
+filter appears. No discounts are applied to start with — only the black
+ruffle gown has a real price (TZS 525,000); everything else is
+"Bei: uliza WhatsApp". Never invent sale prices.
+
 ## Updating products (for Collin / Muse)
 Edit `products.json` and push. Prices: only the black ruffle gown has a
 stated price (TZS 525,000); the rest show "Bei: uliza WhatsApp" — never

@@ -135,6 +135,19 @@ footer b{color:var(--burgundy)}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .install-steps{text-align:left;line-height:1.8;font-size:14.5px}
 .install-steps b{color:var(--burgundy)}
+/* premium touches */
+.eyebrow{font-size:11px;letter-spacing:4px;font-weight:700;color:var(--gold2);text-transform:uppercase}
+.gold-rule{width:56px;height:3px;background:var(--gold);margin:14px auto;border-radius:2px}
+.trust-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.trust-row span{font-size:12.5px;font-weight:600;color:var(--burgundy);background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 12px}
+.section-head{display:flex;align-items:baseline;justify-content:space-between;padding:24px 0 0}
+.section-head h2{color:var(--burgundy);font-size:24px}
+.section-head span{font-size:13px;color:var(--muted)}
+.old-price{text-decoration:line-through;color:var(--muted);font-weight:500;font-size:13.5px;margin-right:8px}
+.sale-price{color:#B3261E;font-weight:800}
+.badge-sale{position:absolute;top:10px;right:10px;background:#B3261E;color:#fff;font-size:11px;font-weight:700;padding:5px 10px;border-radius:999px;letter-spacing:.5px}
+.chip.sale.on{background:var(--gold);border-color:var(--gold);color:#fff}
+.card-price{font-size:17px}
 </style>
 </head>
 <body>
@@ -149,11 +162,14 @@ footer b{color:var(--burgundy)}
 </header>
 
 <section class="hero">
+  <div class="eyebrow">Duka la mtandaoni • Dar es Salaam</div>
   <h1 data-i18n="heroTitle">Vaa kama malkia</h1>
+  <div class="gold-rule"></div>
   <p data-i18n="heroSub">Nguo za kike, kiume na watoto — na viatu. Kutoka Uturuki, Dar es Salaam. Nunua mtandaoni, lipa kwa M-Pesa.</p>
   <div class="cta-row">
     <button class="btn btn-burg" id="shopNowBtn" data-i18n="shopNow">Anza kununua ↓</button>
   </div>
+  <div class="trust-row"><span data-i18n="trust1">✓ Malipo ya M-Pesa</span><span data-i18n="trust2">✓ Delivery Tanzania nzima</span><span data-i18n="trust3">✓ Nguo kutoka Uturuki</span></div>
   <a class="tiktok-btn" id="tiktokBtn" href="#" target="_blank" rel="noopener">▶ <span data-i18n="tiktokLive">Tazama LIVE TikTok</span></a>
 </section>
 
@@ -164,6 +180,7 @@ footer b{color:var(--burgundy)}
 </div></div>
 
 <main class="wrap">
+  <div class="section-head"><h2 data-i18n="ourProducts">Bidhaa zetu</h2><span id="productCount"></span></div>
   <div class="grid" id="productGrid"></div>
   <div class="empty hidden" id="emptyCat"><b data-i18n="emptyTitle">Bado hakuna bidhaa hapa</b><span data-i18n="emptySub">Bidhaa mpya zinakuja — rudi tena hivi karibuni.</span></div>
 
@@ -275,6 +292,9 @@ footer b{color:var(--burgundy)}
   <div class="field"><label data-i18n="eName">Jina la bidhaa</label><input id="eName"></div>
   <div class="field"><label data-i18n="eCat">Kundi</label><select id="eCat"><option value="women">Wanawake</option><option value="men">Wanaume</option><option value="children">Watoto</option><option value="shoes">Viatu</option></select></div>
   <div class="field"><label data-i18n="ePrice">Bei (TZS) — acha wazi kama ni "uliza WhatsApp"</label><input id="ePrice" inputmode="numeric"></div>
+  <div class="field"><label data-i18n="eSalePrice">Bei ya punguzo (TZS) — acha wazi kama hakuna punguzo</label><input id="eSalePrice" inputmode="numeric"></div>
+  <div class="field"><label data-i18n="eDiscountPct">Punguzo % (mf. 20) — acha wazi kama hakuna punguzo</label><input id="eDiscountPct" inputmode="numeric" placeholder="20"></div>
+  <p class="note" data-i18n="discountNote">Weka bei ya punguzo AU asilimia — si zote mbili. Ukiacha zote wazi, hakuna punguzo.</p>
   <div class="field"><label data-i18n="eSizes">Size (andika kwa koma: 44,46,48)</label><input id="eSizes" placeholder="44,46,48"></div>
   <div class="field"><label data-i18n="eStock">Idadi iliyopo (stock) — acha wazi kama hujui</label><input id="eStock" inputmode="numeric"></div>
   <div class="field"><label data-i18n="ePhoto">Link ya picha (kwa bidhaa mpya)</label><input id="ePhoto" placeholder="https://…"></div>
