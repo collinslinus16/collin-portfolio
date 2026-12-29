@@ -1,6 +1,6 @@
 /* Angel Collection — offline shell cache. products.json is always network-first
    so customers see Mama's newest products; the shell is cache-first. */
-const CACHE = 'angel-collection-v1';
+const CACHE = 'angel-collection-v2';
 const SHELL = ['index.html', 'app.js', 'images.js', 'products.json', 'manifest.json', 'icon.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

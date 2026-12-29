@@ -1,6 +1,8 @@
 /* Angel Collection — standalone shop (GitHub Pages, no server).
    Swahili first, English toggle. Orders go to WhatsApp; payment is M-Pesa
-   AFTER Mama replies with the total (dress + delivery). Delivery is not free.
+   AFTER Angel Collection replies with the total (dress + delivery).
+   Delivery is not free. Products are read LIVE from the Google Sheet
+   (gviz); products.json is only the fallback if the Sheet cannot be read.
    Owner area: tap the shop name 5x -> 6-digit PIN (hashed, device-local),
    fingerprint via WebAuthn where supported, 5 wrong tries = 15-min lockout.
    The secret-word reset box is unlabeled on purpose; only its SHA-256 hash
@@ -9,15 +11,18 @@
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const WA_SHOP = '255713626943';
-const WA_COLLIN = '14379922993';
+const SHEET_ID = '1oBkIdGLPD3CuEDkZrniJRUTGgQqcaGDyUureDGmDewY';
+const SHEET_URL = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/edit';
+const GVIZ_PRODUCTS = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?tqx=out:json&headers=1&sheet=Products';
+const GVIZ_SETTINGS = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?tqx=out:json&headers=1&sheet=Settings';
 const SECRET_WORD_HASH = '5c3a0e12da8dc9c702f30cf24c20165512a4c1851081e0d814535a31e1c9a8e6';
-const LS = { lang: 'ac_lang', cart: 'ac_cart_', account: 'ac_account', pin: 'ac_owner_pin', cred: 'ac_owner_cred', lock: 'ac_owner_lock', draft: 'ac_owner_draft' };
+const LS = { lang: 'ac_lang', cart: 'ac_cart_', account: 'ac_account', pin: 'ac_owner_pin', cred: 'ac_owner_cred', lock: 'ac_owner_lock' };
 
 const STRINGS = {
-sw: { install: 'Weka app', cart: 'Kikapu', heroTitle: 'Vaa kama malkia', heroSub: 'Nguo za kike, kiume na watoto — na viatu. Kutoka Uturuki, Dar es Salaam. Nunua mtandaoni, lipa kwa M-Pesa.', shopNow: 'Anza kununua ↓', tiktokLive: 'Tazama LIVE TikTok', searchPh: 'Tafuta gauni, nguo au viatu…', emptyTitle: 'Bado hakuna bidhaa hapa', emptySub: 'Bidhaa mpya zinakuja — rudi tena hivi karibuni.', aboutTitle: 'Kuhusu duka', aboutText: 'Angel Collection ni duka la nguo za kike, kiume na watoto, na viatu — kutoka Uturuki. Tunapatikana Mikocheni kwa Nyerere na Mwenge TRA, Dar es Salaam. Tunatuma delivery Tanzania nzima na nchi jirani.', callUs: 'Tupigie:', footerNote: 'Nunua mtandaoni • Lipa kwa M-Pesa • Delivery Tanzania nzima', shop: '🛍️ Duka', myCart: 'Kikapu changu', cartSub: 'Bidhaa zako zimehifadhiwa hapa. Oda inatumwa kwa WhatsApp, Mama anajibu na jumla (gauni + delivery), halafu unalipa kwa M-Pesa.', cartEmptyTitle: 'Kikapu chako kiko wazi', cartEmptySub: 'Chagua gauni unalopenda na uweke kikapuni.', total: 'Jumla', yourDetails: 'Taarifa zako', fName: 'Jina lako', fPhone: 'Namba ya simu (WhatsApp)', fTown: 'Mji / eneo lako', fTownPh: 'Mf. Dar es Salaam, Arusha, Mwanza…', fArea: 'Anwani kamili ya delivery', fAreaPh: 'Mf. Mikocheni, Rose Garden Road — namba ya nyumba, mlango wa…', sendWa: 'Tuma oda kwa WhatsApp', payMpesa: 'Lipa kwa M-Pesa', waitTotal: '⚠️ SUBIRI KWANZA — Mama atajibu WhatsApp na jumla ya mwisho (bei ya gauni + delivery). Delivery si bure. Lipa jumla hiyo tu, si bei ya gauni peke yake.', mpesaScan: 'Scan QR hii au andika namba — inafanya kazi kutoka mitandao yote na benki.', mpesaNote: 'Lipa kutoka mitandao yote na benki — si Vodacom tu.', iPaid: 'Nimelipa — Thibitisha WhatsApp', backShop: 'Rudi dukani', addCart: 'Weka kikapuni', ownerTitle: 'Eneo la mwenye duka', ownerSub: 'Hapa unaongeza na kubadilisha bidhaa. Mabadiliko yanatumwa kwa Collin ili ayaweke dukani.', tabProducts: 'Bidhaa', tabSettings: 'Mipangilio', addProduct: 'Ongeza bidhaa mpya', ownerNote: 'Ukimaliza kubadilisha, tuma mabadiliko kwa Collin — ataweka dukani na wateja wataona baada ya dakika chache.', sendChanges: 'Tuma mabadiliko kwa Collin', copyJson: 'Nakili orodha ya bidhaa', save: 'Hifadhi', securityTitle: 'Usalama', changePin: 'Badilisha PIN', regFinger: 'Washa alama ya kidole / uso', changeWord: 'Badilisha neno la siri', editSub: 'Jaza taarifa za bidhaa. Bei ukiiacha wazi, wateja watauliza WhatsApp.', eName: 'Jina la bidhaa', eCat: 'Kundi', ePrice: 'Bei (TZS) — acha wazi kama ni "uliza WhatsApp"', eSizes: 'Size (andika kwa koma: 44,46,48)', eStock: 'Idadi iliyopo (stock) — acha wazi kama hujui', ePhoto: 'Link ya picha (kwa bidhaa mpya)', eDesc: 'Maelezo mafupi', eNew: 'Mpya (onyesha beji "Mpya")', delete: 'Futa bidhaa hii', accountTitle: 'Akaunti yangu', accountSub: 'Weka akaunti ili kikapu chako kihifadhiwe — au endelea kama mgeni.', saveAccount: 'Hifadhi akaunti', logout: 'Toka kwenye akaunti', installTitle: 'Weka app kwenye simu yako', useFinger: 'Tumia alama ya kidole / uso',
-  all: 'Vyote', women: 'Wanawake', men: 'Wanaume', children: 'Watoto', shoes: 'Viatu', allSizes: 'Size zote', askWa: 'Bei: uliza WhatsApp', askShop: 'Size: uliza dukani', sizesLabel: 'Size', added: 'Imewekwa kikapuni ✓', chooseSize: 'Chagua size kwanza', needName: 'Andika jina lako', needPhone: 'Andika namba ya simu', needTown: 'Andika mji / eneo lako', needAddress: 'Andika anwani kamili ya delivery', needSize: 'Chagua size ya bidhaa', orderSent: 'Oda imetumwa WhatsApp ✓ — sasa subiri jumla kutoka kwa Mama.', paidOk: 'Asante! Mama atathibitisha malipo yako WhatsApp.', copied: 'Imenakiliwa ✓', sentCollin: 'Mabadiliko yametumwa kwa Collin ✓', pinSet: 'PIN yako imewekwa ✓', pinWrong: 'PIN si sahihi — jaribu tena', locked: 'Imefungwa kwa dakika ', pinChanged: 'PIN imebadilishwa ✓', wordChanged: 'Neno la siri limebadilishwa ✓', fingerOk: 'Alama ya kidole imewashwa ✓', fingerFail: 'Alama ya kidole haikufanya kazi — tumia PIN', enterPin: 'Weka PIN yako ya tarakimu 6', setPin: 'Weka PIN yako mpya (tarakimu 6)', confirmPin: 'Rudia PIN yako mpya', pinMismatch: 'PIN hazilingani — anza tena', enterCurrentPin: 'Weka PIN yako ya sasa', enterOldWord: 'Andika neno la siri la zamani', enterNewWord: 'Andika neno jipya la siri', confirmNewWord: 'Rudia neno jipya la siri', wordMismatch: 'Maneno hayalingani — anza tena', noStock: 'Hakuna stock', priceNoteAsk: 'Baadhi ya bidhaa bei yake utauliza WhatsApp — Mama atajibu na jumla ya mwisho (gauni + delivery).', accountSaved: 'Akaunti imehifadhiwa ✓', loggedOut: 'Umetoka kwenye akaunti', productSaved: 'Bidhaa imehifadhiwa ✓', productDeleted: 'Bidhaa imefutwa', tiktokSaved: 'Link ya TikTok imehifadhiwa — itatumwa kwa Collin pamoja na mabadiliko mengine.', draftNote: 'Rasimu imehifadhiwa — tuma kwa Collin ili iwake dukani.', ourProducts: 'Bidhaa zetu', trust1: '✓ Malipo ya M-Pesa', trust2: '✓ Delivery Tanzania nzima', trust3: '✓ Nguo kutoka Uturuki', saleFilter: '🔖 Punguzo', eSalePrice: 'Bei ya punguzo (TZS) — acha wazi kama hakuna punguzo', eDiscountPct: 'Punguzo % (mf. 20) — acha wazi kama hakuna punguzo', discountNote: 'Weka bei ya punguzo AU asilimia — si zote mbili. Ukiacha zote wazi, hakuna punguzo.' },
-en: { install: 'Get app', cart: 'Cart', heroTitle: 'Dress like a queen', heroSub: "Women's, men's and children's clothes — and shoes. From Turkey, Dar es Salaam. Shop online, pay with M-Pesa.", shopNow: 'Start shopping ↓', tiktokLive: 'Watch LIVE on TikTok', searchPh: 'Search dresses, clothes or shoes…', emptyTitle: 'Nothing here yet', emptySub: 'New items are coming — check back soon.', aboutTitle: 'About the shop', aboutText: 'Angel Collection is a shop for women\'s, men\'s and children\'s clothes, and shoes — from Turkey. Find us in Mikocheni kwa Nyerere and Mwenge TRA, Dar es Salaam. We deliver across Tanzania and neighbouring countries.', callUs: 'Call us:', footerNote: 'Shop online • Pay with M-Pesa • Delivery across Tanzania', shop: '🛍️ Shop', myCart: 'My cart', cartSub: 'Your items are saved here. The order goes to WhatsApp, Mama replies with the total (dress + delivery), then you pay with M-Pesa.', cartEmptyTitle: 'Your cart is empty', cartEmptySub: 'Choose a dress you love and add it to the cart.', total: 'Total', yourDetails: 'Your details', fName: 'Your name', fPhone: 'Phone number (WhatsApp)', fTown: 'Your town / area', fTownPh: 'E.g. Dar es Salaam, Arusha, Mwanza…', fArea: 'Full delivery address', fAreaPh: 'E.g. Mikocheni, Rose Garden Road — house number, gate…', sendWa: 'Send order on WhatsApp', payMpesa: 'Pay with M-Pesa', waitTotal: '⚠️ WAIT FIRST — Mama will reply on WhatsApp with the final total (dress price + delivery). Delivery is not free. Pay that total only, not the dress price alone.', mpesaScan: 'Scan this QR or type the number — it works from all networks and banks.', mpesaNote: 'Pay from all networks and banks — not Vodacom only.', iPaid: 'I have paid — Confirm on WhatsApp', backShop: 'Back to shop', addCart: 'Add to cart', ownerTitle: 'Owner area', ownerSub: 'Add and change products here. Changes are sent to Collin so he can put them in the shop.', tabProducts: 'Products', tabSettings: 'Settings', addProduct: 'Add a new product', ownerNote: 'When you finish changing, send the changes to Collin — he will put them in the shop and customers will see them after a few minutes.', sendChanges: 'Send changes to Collin', copyJson: 'Copy product list', save: 'Save', securityTitle: 'Security', changePin: 'Change PIN', regFinger: 'Turn on fingerprint / face', changeWord: 'Change secret word', editSub: 'Fill in the product details. Leave the price empty and customers will ask on WhatsApp.', eName: 'Product name', eCat: 'Category', ePrice: 'Price (TZS) — leave empty for "ask on WhatsApp"', eSizes: 'Sizes (write with commas: 44,46,48)', eStock: 'Stock count — leave empty if unsure', ePhoto: 'Photo link (for new products)', eDesc: 'Short description', eNew: 'New (show "New" badge)', delete: 'Delete this product', accountTitle: 'My account', accountSub: 'Make an account so your cart is saved — or keep shopping as a guest.', saveAccount: 'Save account', logout: 'Log out', installTitle: 'Put the app on your phone', useFinger: 'Use fingerprint / face',
-  all: 'All', women: 'Women', men: 'Men', children: 'Children', shoes: 'Shoes', allSizes: 'All sizes', askWa: 'Price: ask on WhatsApp', askShop: 'Size: ask in the shop', sizesLabel: 'Sizes', added: 'Added to cart ✓', chooseSize: 'Choose a size first', needName: 'Write your name', needPhone: 'Write your phone number', needTown: 'Write your town / area', needAddress: 'Write the full delivery address', needSize: 'Choose the product size', orderSent: 'Order sent on WhatsApp ✓ — now wait for the total from Mama.', paidOk: 'Thank you! Mama will confirm your payment on WhatsApp.', copied: 'Copied ✓', sentCollin: 'Changes sent to Collin ✓', pinSet: 'Your PIN is set ✓', pinWrong: 'Wrong PIN — try again', locked: 'Locked for ', pinChanged: 'PIN changed ✓', wordChanged: 'Secret word changed ✓', fingerOk: 'Fingerprint turned on ✓', fingerFail: 'Fingerprint did not work — use your PIN', enterPin: 'Enter your 6-digit PIN', setPin: 'Set your new PIN (6 digits)', confirmPin: 'Repeat your new PIN', pinMismatch: 'PINs do not match — start again', enterCurrentPin: 'Enter your current PIN', enterOldWord: 'Type the old secret word', enterNewWord: 'Type the new secret word', confirmNewWord: 'Repeat the new secret word', wordMismatch: 'Words do not match — start again', noStock: 'Out of stock', priceNoteAsk: 'Some items have no price here — ask on WhatsApp. Mama will reply with the final total (dress + delivery).', accountSaved: 'Account saved ✓', loggedOut: 'Logged out', productSaved: 'Product saved ✓', productDeleted: 'Product deleted', tiktokSaved: 'TikTok link saved — it will go to Collin with the other changes.', draftNote: 'Draft saved — send it to Collin so it goes live in the shop.', ourProducts: 'Our products', trust1: '✓ M-Pesa payment', trust2: '✓ Delivery across Tanzania', trust3: '✓ Clothes from Turkey', saleFilter: '🔖 Sale', eSalePrice: 'Sale price (TZS) — leave empty for no discount', eDiscountPct: 'Discount % (e.g. 20) — leave empty for no discount', discountNote: 'Set a sale price OR a percentage — not both. Leave both empty for no discount.' }
+sw: { install: 'Weka app', cart: 'Kikapu', heroTitle: 'Vaa kama malkia', heroSub: 'Nguo za kike, kiume na watoto — na viatu. Kutoka Uturuki, Dar es Salaam. Nunua mtandaoni, lipa kwa M-Pesa.', shopNow: 'Anza kununua ↓', tiktokLive: 'Tazama LIVE TikTok', searchPh: 'Tafuta gauni, nguo au viatu…', emptyTitle: 'Bado hakuna bidhaa hapa', emptySub: 'Bidhaa mpya zinakuja — rudi tena hivi karibuni.', aboutTitle: 'Kuhusu duka', aboutText: 'Angel Collection ni duka la nguo za kike, kiume na watoto, na viatu — kutoka Uturuki. Tunapatikana Mikocheni kwa Nyerere na Mwenge TRA, Dar es Salaam. Tunatuma delivery Tanzania nzima na nchi jirani.', callUs: 'Tupigie:', footerNote: 'Nunua mtandaoni • Lipa kwa M-Pesa • Delivery Tanzania nzima', shop: '🛍️ Duka', myCart: 'Kikapu changu', cartSub: 'Bidhaa zako zimehifadhiwa hapa. Oda inatumwa kwa WhatsApp, Angel Collection inajibu na jumla (gauni + delivery), halafu unalipa kwa M-Pesa.', cartEmptyTitle: 'Kikapu chako kiko wazi', cartEmptySub: 'Chagua gauni unalopenda na uweke kikapuni.', total: 'Jumla', yourDetails: 'Taarifa zako', fName: 'Jina lako', fPhone: 'Namba ya simu (WhatsApp)', fTown: 'Mji / eneo lako', fTownPh: 'Mf. Dar es Salaam, Arusha, Mwanza…', fArea: 'Anwani kamili ya delivery', fAreaPh: 'Mf. Mikocheni, Rose Garden Road — namba ya nyumba, mlango wa…', sendWa: 'Tuma oda kwa WhatsApp', payMpesa: 'Lipa kwa M-Pesa', waitTotal: '⚠️ SUBIRI KWANZA — Angel Collection itajibu WhatsApp na jumla ya mwisho (bei ya gauni + delivery). Delivery si bure. Lipa jumla hiyo tu, si bei ya gauni peke yake.', mpesaScan: 'Scan QR hii au andika namba — inafanya kazi kutoka mitandao yote na benki.', mpesaNote: 'Lipa kutoka mitandao yote na benki — si Vodacom tu.', iPaid: 'Nimelipa — Thibitisha WhatsApp', backShop: 'Rudi dukani', addCart: 'Weka kikapuni', ownerTitle: 'Eneo la mwenye duka', ownerSub: 'Hapa unaona bidhaa zote. Kubadilisha bidhaa, fungua Google Sheet — mabadiliko yanaonekana dukani yenyewe.', tabProducts: 'Bidhaa', tabSettings: 'Mipangilio',  openSheet: 'Fungua Google Sheet', sheetNote: 'Badilisha bidhaa kwenye Google Sheet — ongeza, futa au badilisha bei, size na stock. Ukimaliza, duka linajisasisha lenyewe baada ya dakika chache.', tiktokNote: 'Link ya TikTok LIVE inawekwa kwenye Google Sheet — kwenye tab ya "Settings", andika link kwenye mstari wa tiktokUrl.', watchVideo: 'Tazama video', save: 'Hifadhi', securityTitle: 'Usalama', changePin: 'Badilisha PIN', regFinger: 'Washa alama ya kidole / uso', changeWord: 'Badilisha neno la siri',  accountTitle: 'Akaunti yangu', accountSub: 'Weka akaunti ili kikapu chako kihifadhiwe — au endelea kama mgeni.', saveAccount: 'Hifadhi akaunti', logout: 'Toka kwenye akaunti', installTitle: 'Weka app kwenye simu yako', useFinger: 'Tumia alama ya kidole / uso',
+  all: 'Vyote', women: 'Wanawake', men: 'Wanaume', children: 'Watoto', shoes: 'Viatu', allSizes: 'Size zote', askWa: 'Bei: uliza WhatsApp', askShop: 'Size: uliza dukani', sizesLabel: 'Size', added: 'Imewekwa kikapuni ✓', chooseSize: 'Chagua size kwanza', needName: 'Andika jina lako', needPhone: 'Andika namba ya simu', needTown: 'Andika mji / eneo lako', needAddress: 'Andika anwani kamili ya delivery', needSize: 'Chagua size ya bidhaa', orderSent: 'Oda imetumwa WhatsApp ✓ — sasa subiri jumla kutoka Angel Collection.', paidOk: 'Asante! Angel Collection itathibitisha malipo yako WhatsApp.', copied: 'Imenakiliwa ✓',  pinSet: 'PIN yako imewekwa ✓', pinWrong: 'PIN si sahihi — jaribu tena', locked: 'Imefungwa kwa dakika ', pinChanged: 'PIN imebadilishwa ✓', wordChanged: 'Neno la siri limebadilishwa ✓', fingerOk: 'Alama ya kidole imewashwa ✓', fingerFail: 'Alama ya kidole haikufanya kazi — tumia PIN', enterPin: 'Weka PIN yako ya tarakimu 6', setPin: 'Weka PIN yako mpya (tarakimu 6)', confirmPin: 'Rudia PIN yako mpya', pinMismatch: 'PIN hazilingani — anza tena', enterCurrentPin: 'Weka PIN yako ya sasa', enterOldWord: 'Andika neno la siri la zamani', enterNewWord: 'Andika neno jipya la siri', confirmNewWord: 'Rudia neno jipya la siri', wordMismatch: 'Maneno hayalingani — anza tena', noStock: 'Hakuna stock', priceNoteAsk: 'Baadhi ya bidhaa bei yake utauliza WhatsApp — Angel Collection itajibu na jumla ya mwisho (gauni + delivery).', accountSaved: 'Akaunti imehifadhiwa ✓', loggedOut: 'Umetoka kwenye akaunti', productSaved: 'Bidhaa imehifadhiwa ✓', productDeleted: 'Bidhaa imefutwa',  ourProducts: 'Bidhaa zetu', trust1: '✓ Malipo ya M-Pesa', trust2: '✓ Delivery Tanzania nzima', trust3: '✓ Nguo kutoka Uturuki', saleFilter: '🔖 Punguzo',  },
+en: { install: 'Get app', cart: 'Cart', heroTitle: 'Dress like a queen', heroSub: "Women's, men's and children's clothes — and shoes. From Turkey, Dar es Salaam. Shop online, pay with M-Pesa.", shopNow: 'Start shopping ↓', tiktokLive: 'Watch LIVE on TikTok', searchPh: 'Search dresses, clothes or shoes…', emptyTitle: 'Nothing here yet', emptySub: 'New items are coming — check back soon.', aboutTitle: 'About the shop', aboutText: 'Angel Collection is a shop for women\'s, men\'s and children\'s clothes, and shoes — from Turkey. Find us in Mikocheni kwa Nyerere and Mwenge TRA, Dar es Salaam. We deliver across Tanzania and neighbouring countries.', callUs: 'Call us:', footerNote: 'Shop online • Pay with M-Pesa • Delivery across Tanzania', shop: '🛍️ Shop', myCart: 'My cart', cartSub: 'Your items are saved here. The order goes to WhatsApp, Angel Collection replies with the total (dress + delivery), then you pay with M-Pesa.', cartEmptyTitle: 'Your cart is empty', cartEmptySub: 'Choose a dress you love and add it to the cart.', total: 'Total', yourDetails: 'Your details', fName: 'Your name', fPhone: 'Phone number (WhatsApp)', fTown: 'Your town / area', fTownPh: 'E.g. Dar es Salaam, Arusha, Mwanza…', fArea: 'Full delivery address', fAreaPh: 'E.g. Mikocheni, Rose Garden Road — house number, gate…', sendWa: 'Send order on WhatsApp', payMpesa: 'Pay with M-Pesa', waitTotal: '⚠️ WAIT FIRST — Angel Collection will reply on WhatsApp with the final total (dress price + delivery). Delivery is not free. Pay that total only, not the dress price alone.', mpesaScan: 'Scan this QR or type the number — it works from all networks and banks.', mpesaNote: 'Pay from all networks and banks — not Vodacom only.', iPaid: 'I have paid — Confirm on WhatsApp', backShop: 'Back to shop', addCart: 'Add to cart', ownerTitle: 'Owner area', ownerSub: 'See all products here. To change products, open the Google Sheet — changes appear in the shop by themselves.', tabProducts: 'Products', tabSettings: 'Settings',  openSheet: 'Open Google Sheet', sheetNote: 'Change products in the Google Sheet — add, delete or change prices, sizes and stock. When you finish, the shop updates itself after a few minutes.', tiktokNote: 'The TikTok LIVE link is set in the Google Sheet — on the "Settings" tab, write the link on the tiktokUrl row.', watchVideo: 'Watch video', save: 'Save', securityTitle: 'Security', changePin: 'Change PIN', regFinger: 'Turn on fingerprint / face', changeWord: 'Change secret word',  accountTitle: 'My account', accountSub: 'Make an account so your cart is saved — or keep shopping as a guest.', saveAccount: 'Save account', logout: 'Log out', installTitle: 'Put the app on your phone', useFinger: 'Use fingerprint / face',
+  all: 'All', women: 'Women', men: 'Men', children: 'Children', shoes: 'Shoes', allSizes: 'All sizes', askWa: 'Price: ask on WhatsApp', askShop: 'Size: ask in the shop', sizesLabel: 'Sizes', added: 'Added to cart ✓', chooseSize: 'Choose a size first', needName: 'Write your name', needPhone: 'Write your phone number', needTown: 'Write your town / area', needAddress: 'Write the full delivery address', needSize: 'Choose the product size', orderSent: 'Order sent on WhatsApp ✓ — now wait for the total from Angel Collection.', paidOk: 'Thank you! Angel Collection will confirm your payment on WhatsApp.', copied: 'Copied ✓',  pinSet: 'Your PIN is set ✓', pinWrong: 'Wrong PIN — try again', locked: 'Locked for ', pinChanged: 'PIN changed ✓', wordChanged: 'Secret word changed ✓', fingerOk: 'Fingerprint turned on ✓', fingerFail: 'Fingerprint did not work — use your PIN', enterPin: 'Enter your 6-digit PIN', setPin: 'Set your new PIN (6 digits)', confirmPin: 'Repeat your new PIN', pinMismatch: 'PINs do not match — start again', enterCurrentPin: 'Enter your current PIN', enterOldWord: 'Type the old secret word', enterNewWord: 'Type the new secret word', confirmNewWord: 'Repeat the new secret word', wordMismatch: 'Words do not match — start again', noStock: 'Out of stock', priceNoteAsk: 'Some items have no price here — ask on WhatsApp. Angel Collection will reply with the final total (dress + delivery).', accountSaved: 'Account saved ✓', loggedOut: 'Logged out', productSaved: 'Product saved ✓', productDeleted: 'Product deleted',  ourProducts: 'Our products', trust1: '✓ M-Pesa payment', trust2: '✓ Delivery across Tanzania', trust3: '✓ Clothes from Turkey', saleFilter: '🔖 Sale',  }
 };
 
 let lang = localStorage.getItem(LS.lang) || 'sw';
@@ -38,20 +43,66 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ 
 /* ---------- data ---------- */
 let SETTINGS = { whatsapp: WA_SHOP, phones: ['0713 626 943', '0757 307 603'], instagram: '@angelcollection_tz', locations: ['Mikocheni kwa Nyerere', 'Mwenge TRA'], tiktokUrl: '', mpesa: { number: '50612917', name: 'ANGEL COLLECTION MIKOCHENI' } };
 let PRODUCTS = [];
-let DRAFT = null; // owner draft (products + settings) kept in localStorage until Collin applies it
-try { const d = JSON.parse(localStorage.getItem(LS.draft) || 'null'); if (d && Array.isArray(d.products)) DRAFT = d; } catch (e) { /* ignore */ }
-function effProducts() { return DRAFT ? DRAFT.products : PRODUCTS; }
-function effSettings() { return DRAFT ? Object.assign({}, SETTINGS, DRAFT.settings || {}) : SETTINGS; }
-function saveDraft() { if (DRAFT) localStorage.setItem(LS.draft, JSON.stringify(DRAFT)); }
-function ensureDraft() { if (!DRAFT) DRAFT = { products: JSON.parse(JSON.stringify(PRODUCTS)), settings: JSON.parse(JSON.stringify(SETTINGS)) }; return DRAFT; }
+function effProducts() { return PRODUCTS; }
+function effSettings() { return SETTINGS; }
 
+function gvizRows(json) {
+  const cols = (json.table.cols || []).map(c => (c.label || '').toLowerCase());
+  return (json.table.rows || []).map(r => {
+    const o = {};
+    cols.forEach((label, i) => { const cell = r.c[i]; o[label] = cell ? cell.v : null; });
+    return o;
+  });
+}
+async function fetchGviz(url) {
+  const res = await fetch(url, { cache: 'no-store' });
+  const text = await res.text();
+  const m = text.match(/google\.visualization\.Query\.setResponse\(([\s\S]*)\)/);
+  if (!m) throw new Error('bad gviz response');
+  return JSON.parse(m[1]);
+}
+function numOrNull(v) { if (v === null || v === undefined || v === '') return null; const n = Number(v); return isNaN(n) ? null : n; }
+function parseSheetProducts(rows) {
+  return rows.filter(r => r['name']).map(r => {
+    const photo = String(r['photo url'] || '').trim();
+    const isKey = !!(photo && window.AC_IMAGES && window.AC_IMAGES[photo]);
+    return {
+      id: String(r['id'] || '').trim() || ('p' + Math.random().toString(36).slice(2)),
+      image: isKey ? photo : undefined,
+      photoUrl: (!isKey && /^https?:\/\//.test(photo)) ? photo : undefined,
+      name: r['name'],
+      category: String(r['category'] || 'women').toLowerCase(),
+      price: numOrNull(r['price (tzs)']),
+      sizes: String(r['sizes'] || '').split(',').map(x => parseInt(x.trim(), 10)).filter(n => !isNaN(n)),
+      stock: numOrNull(r['stock']),
+      videoUrl: String(r['video url'] || '').trim() || undefined,
+      salePrice: numOrNull(r['sale price']),
+      discountPct: numOrNull(r['discount %']),
+      isNew: r['mpya'] === true || String(r['mpya']).toLowerCase() === 'true',
+      desc: r['description'] || '',
+      descEn: r['description (en)'] || '',
+      sizeNote: r['size note'] || ''
+    };
+  });
+}
 async function loadProducts() {
+  let fromSheet = false;
   try {
-    const res = await fetch('products.json', { cache: 'no-store' });
-    const data = await res.json();
-    if (data.settings) SETTINGS = Object.assign(SETTINGS, data.settings);
-    if (Array.isArray(data.products)) PRODUCTS = data.products;
-  } catch (e) { /* offline / file open: grid stays empty */ }
+    const list = parseSheetProducts(gvizRows(await fetchGviz(GVIZ_PRODUCTS)));
+    if (list.length) { PRODUCTS = list; fromSheet = true; }
+    try {
+      const srows = gvizRows(await fetchGviz(GVIZ_SETTINGS));
+      srows.forEach(r => { if (String(r['key'] || '').trim() === 'tiktokUrl' && r['value']) SETTINGS.tiktokUrl = String(r['value']).trim(); });
+    } catch (e) { /* settings tab optional */ }
+  } catch (e) { /* Sheet unreadable: fall back to products.json */ }
+  if (!fromSheet) {
+    try {
+      const res = await fetch('products.json', { cache: 'no-store' });
+      const data = await res.json();
+      if (data.settings) SETTINGS = Object.assign(SETTINGS, data.settings);
+      if (Array.isArray(data.products)) PRODUCTS = data.products;
+    } catch (e) { /* offline / file open: grid stays empty */ }
+  }
   applyTikTok();
   renderChips();
   renderProducts();
@@ -91,7 +142,7 @@ function sizeText(p) {
   return p.sizeNote || t('askShop');
 }
 function priceText(p) { const s = saleInfo(p); if (s) return `<span class="old-price">${fmtTZS(p.price)}</span><span class="sale-price">${fmtTZS(s.sale)}</span>`; return p.price ? fmtTZS(p.price) : `<span class="ask">${t('askWa')}</span>`; }
-/* discounts: a sale price wins; otherwise a % off the real price. No discounts exist until Mama sets one. */
+/* discounts: a sale price wins; otherwise a % off the real price. No discounts exist until the owner sets one. */
 function saleInfo(p) {
   if (!p || !p.price) return null;
   if (p.salePrice && p.salePrice < p.price) return { sale: p.salePrice, pct: Math.round((1 - p.salePrice / p.price) * 100) };
@@ -172,6 +223,8 @@ function openProduct(p) {
   $('#pmSizes').textContent = sizeText(p);
   $('#pmPrice').innerHTML = priceText(p);
   $('#pmDesc').textContent = descOf(p);
+  const pv = $('#pmVideo');
+  if (p.videoUrl) { pv.href = p.videoUrl; pv.classList.remove('hidden'); } else { pv.classList.add('hidden'); }
   const sp = $('#pmSizePick');
   sp.innerHTML = (p.sizes && p.sizes.length) ? p.sizes.map(s => `<button data-size="${s}" class="${modalSize === s ? 'on' : ''}">${s}</button>`).join('') : '';
   $$('button', sp).forEach(b => b.addEventListener('click', () => { modalSize = Number(b.dataset.size); $$('button', sp).forEach(x => x.classList.toggle('on', x === b)); }));
@@ -202,9 +255,10 @@ function renderCart() {
   const box = $('#cartItems');
   $('#cartEmpty').classList.toggle('hidden', cart.length > 0);
   $('#cartFooter').classList.toggle('hidden', cart.length === 0);
-  $('#mpesaStep').classList.add('hidden');
+  const qi = $('#mpesaQrImg');
+  if (qi && !qi.getAttribute('src')) qi.src = (window.AC_IMAGES && window.AC_IMAGES['mpesa-qr']) || '';
   box.innerHTML = cart.map((i, idx) => {
-    const p = PRODUCTS.find(x => x.id === i.id) || (DRAFT ? DRAFT.products.find(x => x.id === i.id) : null);
+    const p = PRODUCTS.find(x => x.id === i.id);
     if (!p) return '';
     return `<div class="cart-item">
       <img src="${imgFor(p)}" alt="">
@@ -253,10 +307,7 @@ $('#waOrderBtn').addEventListener('click', () => {
   const msg = `Habari Angel Collection! 🛍️ Oda yangu:\n${lines.join('\n')}\n${priced > 0 ? 'Jumla ya bidhaa: ' + fmtTZS(priced) + '\n' : ''}Jina: ${name}\nSimu: ${phone}\nMji: ${town}\nAnwani: ${addr}\n\nTafadhali niambie jumla ya mwisho (bei ya gauni + delivery). Asante!`;
   lastOrder = { name, phone, town, addr, lines, priced };
   window.open('https://wa.me/' + WA_SHOP + '?text=' + encodeURIComponent(msg), '_blank');
-  $('#mpesaStep').classList.remove('hidden');
-  $('#mpesaQrImg').src = (window.AC_IMAGES && window.AC_IMAGES['mpesa-qr']) || '';
   toast(t('orderSent'));
-  $('#mpesaStep').scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
 $('#paidBtn').addEventListener('click', () => {
   if (!lastOrder) return;
@@ -373,12 +424,18 @@ function openLock(mode) {
   openDrawer($('#lockDrawer'));
 }
 /* 5 taps on the shop name */
-let tapTimes = [];
-$('#brandName').addEventListener('click', () => {
+let tapTimes = [], lastBrandPointer = 0;
+function brandTap() {
   const now = Date.now();
-  tapTimes = tapTimes.filter(x => now - x < 2500); tapTimes.push(now);
+  tapTimes = tapTimes.filter(x => now - x < 3000);
+  tapTimes.push(now);
   if (tapTimes.length >= 5) { tapTimes = []; openLock(pinHashStored() ? 'verify' : 'setup'); }
-});
+}
+/* pointerdown fires instantly on touch (no double-tap-zoom delay); click is
+   the fallback for keyboard / synthetic clicks. The 500ms guard stops one
+   real tap being counted twice. */
+$('#brandName').addEventListener('pointerdown', () => { lastBrandPointer = Date.now(); brandTap(); });
+$('#brandName').addEventListener('click', () => { if (Date.now() - lastBrandPointer > 500) brandTap(); });
 /* WebAuthn fingerprint / face (device-local; PIN is always the fallback) */
 function b64url(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 function unb64url(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const bin = atob(s); const b = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); return b.buffer; }
@@ -387,7 +444,7 @@ async function registerBio() {
   try {
     const challenge = crypto.getRandomValues(new Uint8Array(32));
     const userId = crypto.getRandomValues(new Uint8Array(16));
-    const cred = await navigator.credentials.create({ publicKey: { challenge, rp: { name: 'Angel Collection', id: location.hostname }, user: { id: userId, name: 'mama', displayName: 'Mama' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { userVerification: 'required', authenticatorAttachment: 'platform' }, timeout: 60000 } });
+    const cred = await navigator.credentials.create({ publicKey: { challenge, rp: { name: 'Angel Collection', id: location.hostname }, user: { id: userId, name: 'owner', displayName: 'Angel Collection' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { userVerification: 'required', authenticatorAttachment: 'platform' }, timeout: 60000 } });
     localStorage.setItem(LS.cred, b64url(cred.rawId));
     toast(t('fingerOk'));
   } catch (e) { toast(t('fingerFail')); }
@@ -408,7 +465,7 @@ $('#bioBtn').addEventListener('click', tryBio);
 $('#regBioBtn').addEventListener('click', registerBio);
 
 /* ---------- owner area ---------- */
-function openOwner() { closeAll(); renderOwnerList(); $('#setTiktok').value = effSettings().tiktokUrl || ''; openDrawer($('#ownerDrawer')); }
+function openOwner() { closeAll(); renderOwnerList(); openDrawer($('#ownerDrawer')); }
 $('#tabProducts').addEventListener('click', () => { $('#tabProducts').classList.add('on'); $('#tabSettings').classList.remove('on'); $('#ownerProducts').classList.remove('hidden'); $('#ownerSettings').classList.add('hidden'); });
 $('#tabSettings').addEventListener('click', () => { $('#tabSettings').classList.add('on'); $('#tabProducts').classList.remove('on'); $('#ownerSettings').classList.remove('hidden'); $('#ownerProducts').classList.add('hidden'); });
 function renderOwnerList() {
@@ -416,83 +473,12 @@ function renderOwnerList() {
   $('#ownerList').innerHTML = list.map(p => { const s = saleInfo(p); return `<div class="own-row">
     <img src="${imgFor(p)}" alt="">
     <div class="or-info"><div class="or-name">${esc(p.name)}</div><div class="or-meta">${t(p.category)} • ${p.price ? fmtTZS(p.price) : t('askWa')}${s ? ` • Punguzo -${s.pct}% → ${fmtTZS(s.sale)}` : ''} • ${esc(sizeText(p))}${p.stock != null ? ' • stock: ' + p.stock : ''}</div></div>
-    <button data-edit="${p.id}">Hariri</button></div>`; }).join('') || `<p class="empty">${t('emptyTitle')}</p>`;
-  $$('#ownerList [data-edit]').forEach(b => b.addEventListener('click', () => openEdit(effProducts().find(x => x.id === b.dataset.edit))));
+    </div>`; }).join('') || `<p class="empty">${t('emptyTitle')}</p>`;
 }
-let editingId = null;
-function openEdit(p) {
-  editingId = p ? p.id : null;
-  $('#editTitle').textContent = p ? (lang === 'sw' ? 'Hariri bidhaa' : 'Edit product') : (lang === 'sw' ? 'Bidhaa mpya' : 'New product');
-  $('#eName').value = p ? p.name : '';
-  $('#eCat').value = p ? p.category : 'women';
-  $('#ePrice').value = p && p.price ? p.price : '';
-  $('#eSalePrice').value = p && p.salePrice ? p.salePrice : '';
-  $('#eDiscountPct').value = p && p.discountPct ? p.discountPct : '';
-  $('#eSizes').value = p && p.sizes ? p.sizes.join(',') : '';
-  $('#eStock').value = p && p.stock != null ? p.stock : '';
-  $('#ePhoto').value = p && p.photoUrl ? p.photoUrl : '';
-  $('#eDesc').value = p ? (p.desc || '') : '';
-  $('#eNew').checked = !!(p && p.isNew);
-  $('#deleteProductBtn').style.display = p ? '' : 'none';
-  openDrawer($('#editDrawer'));
-}
-$('#addProductBtn').addEventListener('click', () => openEdit(null));
-$('#saveProductBtn').addEventListener('click', () => {
-  const name = $('#eName').value.trim();
-  if (!name) { toast(lang === 'sw' ? 'Andika jina la bidhaa' : 'Write the product name'); return; }
-  const d = ensureDraft();
-  const sizes = $('#eSizes').value.split(',').map(s => parseInt(s.trim(), 10)).filter(n => !isNaN(n));
-  const priceVal = $('#ePrice').value.trim();
-  const saleVal = $('#eSalePrice').value.trim();
-  const pctVal = $('#eDiscountPct').value.trim();
-  const stockVal = $('#eStock').value.trim();
-  const photoVal = $('#ePhoto').value.trim();
-  const prod = {
-    id: editingId || ('p' + Date.now().toString(36)),
-    name, category: $('#eCat').value,
-    image: photoVal ? undefined : (editingId ? (d.products.find(x => x.id === editingId) || {}).image : undefined),
-    photoUrl: photoVal || undefined,
-    sizes, price: priceVal === '' ? null : Number(priceVal),
-    salePrice: saleVal === '' ? null : Number(saleVal),
-    discountPct: (saleVal === '' && pctVal !== '') ? Number(pctVal) : null,
-    stock: stockVal === '' ? null : Number(stockVal),
-    isNew: $('#eNew').checked,
-    desc: $('#eDesc').value.trim(), descEn: ''
-  };
-  if (!prod.image && !prod.photoUrl) prod.image = 'gown-brown';
-  const i = d.products.findIndex(x => x.id === prod.id);
-  if (i >= 0) d.products[i] = prod; else d.products.push(prod);
-  saveDraft(); renderOwnerList();
-  toast(t('productSaved')); openOwner();
-});
-$('#deleteProductBtn').addEventListener('click', () => {
-  if (!editingId) return;
-  if (!window.confirm(lang === 'sw' ? 'Futa bidhaa hii kweli?' : 'Really delete this product?')) return;
-  const d = ensureDraft();
-  d.products = d.products.filter(x => x.id !== editingId);
-  saveDraft(); renderOwnerList(); toast(t('productDeleted')); openOwner();
-});
-$('#saveTiktokBtn').addEventListener('click', () => {
-  const d = ensureDraft();
-  d.settings.tiktokUrl = $('#setTiktok').value.trim();
-  saveDraft(); toast(t('tiktokSaved'));
-});
+$('#openSheetBtn').addEventListener('click', () => window.open(SHEET_URL, '_blank'));
+$('#openSheetBtn2').addEventListener('click', () => window.open(SHEET_URL, '_blank'));
 $('#changePinBtn').addEventListener('click', () => openLock('change'));
 $('#changeWordBtn').addEventListener('click', () => openLock('wordOld'));
-$('#sendChangesBtn').addEventListener('click', () => {
-  if (!DRAFT) { toast(lang === 'sw' ? 'Hakuna mabadiliko mapya' : 'No new changes'); return; }
-  const summary = DRAFT.products.map(p => `• ${p.name} — ${p.price ? fmtTZS(p.price) : t('askWa')} — Size: ${(p.sizes || []).join(', ') || (p.sizeNote || '-')}`).join('\n');
-  const full = JSON.stringify({ settings: DRAFT.settings, products: DRAFT.products }, null, 2);
-  const msg = `Habari Collin! Mama ametuma mabadiliko ya duka (Angel Collection):\n${summary}\n\nHii ndiyo orodha mpya kamili — tafadhali weka dukani:\n${full}`;
-  window.open('https://wa.me/' + WA_COLLIN + '?text=' + encodeURIComponent(msg), '_blank');
-  toast(t('sentCollin'));
-});
-$('#copyJsonBtn').addEventListener('click', async () => {
-  if (!DRAFT) return;
-  const full = JSON.stringify({ settings: DRAFT.settings, products: DRAFT.products }, null, 2);
-  try { await navigator.clipboard.writeText(full); toast(t('copied')); }
-  catch (e) { toast(full.slice(0, 60) + '…'); }
-});
 
 /* ---------- PWA install ---------- */
 let deferredPrompt = null;

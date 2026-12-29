@@ -25,7 +25,7 @@ a{color:var(--burgundy)}
 .wrap{max-width:1100px;margin:0 auto;padding:0 16px}
 header{position:sticky;top:0;z-index:50;background:rgba(251,246,238,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .header-in{display:flex;align-items:center;gap:10px;padding:10px 16px;max-width:1100px;margin:0 auto}
-.brand{text-align:left;line-height:1.05;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.brand{text-align:left;line-height:1.05;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .brand b{font-family:"Playfair Display",Georgia,serif;font-size:22px;color:var(--burgundy);letter-spacing:.5px;display:block}
 .brand span{font-size:10px;letter-spacing:3px;color:var(--gold2);font-weight:700}
 .header-spacer{flex:1}
@@ -207,7 +207,7 @@ footer b{color:var(--burgundy)}
 <div class="drawer" id="cartDrawer" role="dialog" aria-label="Kikapu">
   <button class="drawer-close" data-close>✕</button>
   <h2 data-i18n="myCart">Kikapu changu</h2>
-  <p class="sub" data-i18n="cartSub">Bidhaa zako zimehifadhiwa hapa. Oda inatumwa kwa WhatsApp, Mama anajibu na jumla (gauni + delivery), halafu unalipa kwa M-Pesa.</p>
+  <p class="sub" data-i18n="cartSub">Bidhaa zako zimehifadhiwa hapa. Oda inatumwa kwa WhatsApp, Angel Collection inajibu na jumla (gauni + delivery), halafu unalipa kwa M-Pesa.</p>
   <div id="cartItems"></div>
   <div id="cartEmpty" class="empty"><b data-i18n="cartEmptyTitle">Kikapu chako kiko wazi</b><span data-i18n="cartEmptySub">Chagua gauni unalopenda na uweke kikapuni.</span></div>
   <div id="cartFooter" class="hidden">
@@ -218,10 +218,9 @@ footer b{color:var(--burgundy)}
     <div class="field"><label data-i18n="fPhone">Namba ya simu (WhatsApp)</label><input id="coPhone" inputmode="tel" autocomplete="tel"></div>
     <div class="field"><label data-i18n="fTown">Mji / eneo lako</label><input id="coTown" data-i18n-ph="fTownPh" placeholder="Mf. Dar es Salaam, Arusha, Mwanza…"></div>
     <div class="field"><label data-i18n="fArea">Anwani kamili ya delivery</label><textarea id="coArea" rows="2" data-i18n-ph="fAreaPh" placeholder="Mf. Mikocheni, Rose Garden Road — namba ya nyumba, mlango wa…"></textarea></div>
-    <button class="btn btn-wa" id="waOrderBtn" style="width:100%;padding:14px;font-size:16px">💬 <span data-i18n="sendWa">Tuma oda kwa WhatsApp</span></button>
-    <div id="mpesaStep" class="mpesa-box hidden">
+    <div id="mpesaStep" class="mpesa-box">
       <h3 data-i18n="payMpesa">Lipa kwa M-Pesa</h3>
-      <p style="font-weight:700;color:#B3261E;font-size:14.5px;line-height:1.55" data-i18n="waitTotal">⚠️ SUBIRI KWANZA — Mama atajibu WhatsApp na jumla ya mwisho (bei ya gauni + delivery). Delivery si bure. Lipa jumla hiyo tu, si bei ya gauni peke yake.</p>
+      <p style="font-weight:700;color:#B3261E;font-size:14.5px;line-height:1.55" data-i18n="waitTotal">⚠️ SUBIRI KWANZA — Angel Collection itajibu WhatsApp na jumla ya mwisho (bei ya gauni + delivery). Delivery si bure. Lipa jumla hiyo tu, si bei ya gauni peke yake.</p>
       <p style="font-size:13.5px;color:var(--muted)" data-i18n="mpesaScan">Scan QR hii au andika namba — inafanya kazi kutoka mitandao yote na benki.</p>
       <img id="mpesaQrImg" alt="M-Pesa QR">
       <div class="mpesa-num">50612917</div>
@@ -230,6 +229,7 @@ footer b{color:var(--burgundy)}
       <button class="btn btn-burg" id="paidBtn" style="width:100%;padding:13px;margin-top:10px">✓ <span data-i18n="iPaid">Nimelipa — Thibitisha WhatsApp</span></button>
       <button class="btn btn-ghost" id="backShopBtn" style="width:100%;padding:12px;margin-top:8px" data-i18n="backShop">Rudi dukani</button>
     </div>
+    <button class="btn btn-wa" id="waOrderBtn" style="width:100%;padding:14px;font-size:16px">💬 <span data-i18n="sendWa">Tuma oda kwa WhatsApp</span></button>
   </div>
 </div>
 
@@ -241,6 +241,7 @@ footer b{color:var(--burgundy)}
     <p class="card-sizes" id="pmSizes"></p>
     <p class="card-price" id="pmPrice"></p>
     <p id="pmDesc" style="line-height:1.6;color:#4A423C;font-size:14.5px;margin-bottom:12px"></p>
+    <a id="pmVideo" class="btn btn-ghost hidden" href="#" target="_blank" rel="noopener" style="width:100%;padding:12px;margin-bottom:12px">▶ <span data-i18n="watchVideo">Tazama video</span></a>
     <div class="size-pick" id="pmSizePick"></div>
     <button class="btn btn-burg" id="pmAdd" style="width:100%;padding:13px" data-i18n="addCart">Weka kikapuni</button>
   </div>
@@ -262,46 +263,25 @@ footer b{color:var(--burgundy)}
 <div class="drawer" id="ownerDrawer" role="dialog" aria-label="Eneo la mwenye duka">
   <button class="drawer-close" data-close>✕</button>
   <h2 data-i18n="ownerTitle">Eneo la mwenye duka</h2>
-  <p class="sub" data-i18n="ownerSub">Hapa unaongeza na kubadilisha bidhaa. Mabadiliko yanatumwa kwa Collin ili ayaweke dukani.</p>
+  <p class="sub" data-i18n="ownerSub">Hapa unaona bidhaa zote. Kubadilisha bidhaa, fungua Google Sheet — mabadiliko yanaonekana dukani yenyewe.</p>
   <div class="owner-tabs">
     <button id="tabProducts" class="on" data-i18n="tabProducts">Bidhaa</button>
     <button id="tabSettings" data-i18n="tabSettings">Mipangilio</button>
   </div>
   <div id="ownerProducts">
-    <button class="btn btn-burg" id="addProductBtn" style="width:100%;padding:12px;margin-bottom:12px">＋ <span data-i18n="addProduct">Ongeza bidhaa mpya</span></button>
+    <button class="btn btn-burg" id="openSheetBtn" style="width:100%;padding:12px;margin-bottom:12px">📄 <span data-i18n="openSheet">Fungua Google Sheet</span></button>
     <div id="ownerList"></div>
-    <div class="note" data-i18n="ownerNote">Ukimaliza kubadilisha, tuma mabadiliko kwa Collin — ataweka dukani na wateja wataona baada ya dakika chache.</div>
-    <button class="btn btn-wa" id="sendChangesBtn" style="width:100%;padding:13px">💬 <span data-i18n="sendChanges">Tuma mabadiliko kwa Collin</span></button>
-    <button class="btn btn-ghost" id="copyJsonBtn" style="width:100%;padding:12px;margin-top:8px" data-i18n="copyJson">Nakili orodha ya bidhaa</button>
+    <div class="note" data-i18n="sheetNote">Badilisha bidhaa kwenye Google Sheet — ongeza, futa au badilisha bei, size na stock. Ukimaliza, duka linajisasisha lenyewe baada ya dakika chache.</div>
   </div>
   <div id="ownerSettings" class="hidden">
-    <div class="field"><label>TikTok (link ya LIVE)</label><input id="setTiktok" placeholder="https://www.tiktok.com/@angelcollection_tz"></div>
-    <button class="btn btn-burg" id="saveTiktokBtn" style="width:100%;padding:12px" data-i18n="save">Hifadhi</button>
+    <div class="note" data-i18n="tiktokNote">Link ya TikTok LIVE inawekwa kwenye Google Sheet — kwenye tab ya "Settings", andika link kwenye mstari wa tiktokUrl.</div>
+    <button class="btn btn-burg" id="openSheetBtn2" style="width:100%;padding:12px;margin-bottom:8px">📄 <span data-i18n="openSheet">Fungua Google Sheet</span></button>
     <h3 style="color:var(--burgundy);margin:18px 0 10px" data-i18n="securityTitle">Usalama</h3>
     <button class="btn btn-gold" id="changePinBtn" style="width:100%;padding:12px;margin-bottom:8px" data-i18n="changePin">Badilisha PIN</button>
     <button class="btn btn-gold hidden" id="regBioBtn" style="width:100%;padding:12px;margin-bottom:8px">👆 <span data-i18n="regFinger">Washa alama ya kidole / uso</span></button>
     <button class="btn btn-gold" id="changeWordBtn" style="width:100%;padding:12px" data-i18n="changeWord">Badilisha neno la siri</button>
     <p class="note" id="bioNote"></p>
   </div>
-</div>
-
-<div class="drawer" id="editDrawer" role="dialog" aria-label="Hariri bidhaa">
-  <button class="drawer-close" data-close>✕</button>
-  <h2 id="editTitle">Hariri bidhaa</h2>
-  <p class="sub" data-i18n="editSub">Jaza taarifa za bidhaa. Bei ukiiacha wazi, wateja watauliza WhatsApp.</p>
-  <div class="field"><label data-i18n="eName">Jina la bidhaa</label><input id="eName"></div>
-  <div class="field"><label data-i18n="eCat">Kundi</label><select id="eCat"><option value="women">Wanawake</option><option value="men">Wanaume</option><option value="children">Watoto</option><option value="shoes">Viatu</option></select></div>
-  <div class="field"><label data-i18n="ePrice">Bei (TZS) — acha wazi kama ni "uliza WhatsApp"</label><input id="ePrice" inputmode="numeric"></div>
-  <div class="field"><label data-i18n="eSalePrice">Bei ya punguzo (TZS) — acha wazi kama hakuna punguzo</label><input id="eSalePrice" inputmode="numeric"></div>
-  <div class="field"><label data-i18n="eDiscountPct">Punguzo % (mf. 20) — acha wazi kama hakuna punguzo</label><input id="eDiscountPct" inputmode="numeric" placeholder="20"></div>
-  <p class="note" data-i18n="discountNote">Weka bei ya punguzo AU asilimia — si zote mbili. Ukiacha zote wazi, hakuna punguzo.</p>
-  <div class="field"><label data-i18n="eSizes">Size (andika kwa koma: 44,46,48)</label><input id="eSizes" placeholder="44,46,48"></div>
-  <div class="field"><label data-i18n="eStock">Idadi iliyopo (stock) — acha wazi kama hujui</label><input id="eStock" inputmode="numeric"></div>
-  <div class="field"><label data-i18n="ePhoto">Link ya picha (kwa bidhaa mpya)</label><input id="ePhoto" placeholder="https://…"></div>
-  <div class="field"><label data-i18n="eDesc">Maelezo mafupi</label><textarea id="eDesc" rows="2"></textarea></div>
-  <label style="display:flex;gap:8px;align-items:center;font-weight:600;font-size:14px;margin-bottom:14px"><input type="checkbox" id="eNew" style="width:18px;height:18px"> <span data-i18n="eNew">Mpya (onyesha beji "Mpya")</span></label>
-  <button class="btn btn-burg" id="saveProductBtn" style="width:100%;padding:13px" data-i18n="save">Hifadhi</button>
-  <button class="btn btn-ghost" id="deleteProductBtn" style="width:100%;padding:12px;margin-top:8px;color:#B3261E" data-i18n="delete">Futa bidhaa hii</button>
 </div>
 
 <div class="drawer" id="accountDrawer" role="dialog" aria-label="Akaunti">
