@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Angel Collection — Duka la Mtandaoni | Dar es Salaam</title>
+<meta name="description" content="Angel Collection — duka la nguo za kike, kiume na watoto na viatu, Mikocheni, Dar es Salaam. Nunua mtandaoni, lipa kwa M-Pesa, delivery Tanzania nzima.">
+<meta name="theme-color" content="#6B1F2A">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ivory:#FBF6EE;--ivory2:#FFFDF8;--burgundy:#6B1F2A;--burgundy2:#8A2A38;--gold:#C9A227;--gold2:#A8842A;--char:#2B2B2B;--muted:#7A6F66;--line:#EADFCB;--green:#1FA855;--wa:#25D366;--shadow:0 10px 30px rgba(107,31,42,.12)}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:Inter,system-ui,-apple-system,sans-serif;background:var(--ivory);color:var(--char);padding-bottom:76px}
+h1,h2,h3,.serif{font-family:"Playfair Display",Georgia,serif}
+button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit}
+input,select,textarea{font-family:inherit;font-size:16px}
+img{display:block;max-width:100%}
+a{color:var(--burgundy)}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+header{position:sticky;top:0;z-index:50;background:rgba(251,246,238,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.header-in{display:flex;align-items:center;gap:10px;padding:10px 16px;max-width:1100px;margin:0 auto}
+.brand{text-align:left;line-height:1.05;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.brand b{font-family:"Playfair Display",Georgia,serif;font-size:22px;color:var(--burgundy);letter-spacing:.5px;display:block}
+.brand span{font-size:10px;letter-spacing:3px;color:var(--gold2);font-weight:700}
+.header-spacer{flex:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:999px;padding:9px 14px;font-weight:600;font-size:14px;border:1.5px solid transparent}
+.btn-gold{border-color:var(--gold);color:var(--gold2);background:transparent}
+.btn-burg{background:var(--burgundy);color:#fff}
+.btn-wa{background:var(--wa);color:#fff}
+.btn-ghost{border-color:var(--line);color:var(--char);background:#fff}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.lang-toggle{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:8px 10px;font-weight:700;font-size:13px}
+.cart-btn{position:relative;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:9px 12px;font-weight:700}
+.cart-count{position:absolute;top:-7px;right:-7px;background:var(--burgundy);color:#fff;border-radius:999px;min-width:20px;height:20px;font-size:11px;display:flex;align-items:center;justify-content:center;padding:0 5px}
+.hero{text-align:center;padding:34px 16px 22px;background:radial-gradient(ellipse at 50% 0%,#F7E8C8 0%,var(--ivory) 60%)}
+.hero h1{font-size:clamp(30px,7vw,52px);color:var(--burgundy);line-height:1.1}
+.hero p{color:var(--muted);margin:10px auto 18px;max-width:520px;font-size:15px;line-height:1.55}
+.hero .cta-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.tiktok-btn{display:none;margin:14px auto 0;border:1.5px solid #111;background:#111;color:#fff;border-radius:999px;padding:10px 18px;font-weight:700;font-size:14px}
+.tiktok-btn.show{display:inline-flex}
+.toolbar{position:sticky;top:57px;z-index:40;background:var(--ivory);padding:12px 0 8px;border-bottom:1px solid var(--line)}
+.search{width:100%;border:1.5px solid var(--line);border-radius:999px;padding:11px 16px;background:#fff;outline:none}
+.search:focus{border-color:var(--gold)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600}
+.chip.on{background:var(--burgundy);border-color:var(--burgundy);color:#fff}
+.chip.size{min-width:44px;text-align:center}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;padding:18px 0 8px}
+@media(min-width:700px){.grid{grid-template-columns:repeat(3,1fr);gap:20px}}
+@media(min-width:1000px){.grid{grid-template-columns:repeat(4,1fr)}}
+.card{background:#fff;border-radius:18px;overflow:hidden;box-shadow:var(--shadow);transform-style:preserve-3d;transition:transform .25s ease,box-shadow .25s ease;cursor:pointer;will-change:transform}
+.card:hover{box-shadow:0 18px 40px rgba(107,31,42,.18)}
+.card-img{position:relative;aspect-ratio:3/4;overflow:hidden;background:#F3EAD9}
+.card-img img{width:100%;height:100%;object-fit:cover}
+.badge-new{position:absolute;top:10px;left:10px;background:var(--gold);color:#fff;font-size:11px;font-weight:700;padding:5px 10px;border-radius:999px;letter-spacing:.5px}
+.card-body{padding:12px}
+.card-body h3{font-size:16px;color:var(--burgundy);line-height:1.25}
+.card-sizes{font-size:12.5px;color:var(--muted);margin:6px 0}
+.card-price{font-weight:700;font-size:15px;margin-bottom:10px}
+.card-price .ask{color:var(--gold2);font-size:13.5px}
+.size-pick{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.size-pick button{border:1.5px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;font-weight:600;background:#fff}
+.size-pick button.on{background:var(--burgundy);color:#fff;border-color:var(--burgundy)}
+.add-btn{width:100%;background:var(--burgundy);color:#fff;border-radius:999px;padding:11px;font-weight:700;font-size:14px}
+.empty{padding:40px 16px;text-align:center;color:var(--muted)}
+.empty b{color:var(--burgundy);font-family:"Playfair Display",serif;font-size:20px;display:block;margin-bottom:6px}
+.info{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;margin:22px 0}
+.info h2{color:var(--burgundy);font-size:22px;margin-bottom:10px}
+.info p{line-height:1.7;color:#4A423C;font-size:14.5px}
+.info .phones{font-weight:700;color:var(--burgundy)}
+footer{padding:26px 16px 10px;text-align:center;color:var(--muted);font-size:13px;line-height:1.8}
+footer b{color:var(--burgundy)}
+.bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:50;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:center;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+.bottom-nav button{flex:1;max-width:320px;border-radius:999px;padding:12px;font-weight:700;font-size:15px}
+.bottom-nav .nav-shop{background:var(--ivory);border:1.5px solid var(--line);color:var(--char)}
+.bottom-nav .nav-cart{background:var(--burgundy);color:#fff}
+.overlay{position:fixed;inset:0;background:rgba(43,43,43,.5);z-index:90;display:none}
+.overlay.open{display:block}
+.drawer{position:fixed;left:0;right:0;bottom:0;z-index:100;background:var(--ivory2);border-radius:22px 22px 0 0;max-height:88vh;overflow-y:auto;padding:18px 16px calc(20px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .3s ease;max-width:640px;margin:0 auto}
+.drawer.open{transform:translateY(0)}
+.drawer h2{color:var(--burgundy);font-size:24px;margin-bottom:4px}
+.drawer .sub{color:var(--muted);font-size:13.5px;margin-bottom:14px;line-height:1.5}
+.drawer-close{position:absolute;top:14px;right:14px;font-size:22px;line-height:1;padding:6px 10px;border-radius:50%;background:var(--ivory)}
+.cart-item{display:flex;gap:12px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:10px}
+.cart-item img{width:64px;height:86px;object-fit:cover;border-radius:10px}
+.cart-item .ci-info{flex:1}
+.cart-item .ci-name{font-weight:700;font-size:14.5px;color:var(--burgundy)}
+.cart-item .ci-size{font-size:12.5px;color:var(--muted);margin:3px 0}
+.qty{display:inline-flex;align-items:center;gap:2px;border:1.5px solid var(--line);border-radius:999px}
+.qty button{padding:5px 11px;font-weight:700;font-size:15px}
+.qty span{min-width:22px;text-align:center;font-weight:700}
+.ci-remove{color:#B3261E;font-size:12.5px;font-weight:600;margin-top:6px}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:13px;font-weight:600;margin-bottom:5px}
+.field input,.field textarea,.field select{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:11px 13px;background:#fff;outline:none}
+.field input:focus,.field textarea:focus{border-color:var(--gold)}
+.total-row{display:flex;justify-content:space-between;font-weight:700;font-size:16px;padding:12px 0;border-top:1px solid var(--line)}
+.note{font-size:13px;color:var(--muted);line-height:1.55;background:#FFF7E0;border:1px solid #F0DFAE;border-radius:12px;padding:10px 12px;margin:10px 0}
+.mpesa-box{text-align:center;background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:18px 14px;margin-top:12px}
+.mpesa-box h3{color:var(--burgundy);font-size:20px;margin-bottom:4px}
+.mpesa-box img{width:210px;margin:12px auto;border:6px solid #fff;box-shadow:var(--shadow);border-radius:12px}
+.mpesa-num{font-size:26px;font-weight:800;letter-spacing:2px;color:var(--char)}
+.mpesa-name{font-weight:700;color:var(--burgundy);margin:4px 0 10px}
+.pmodal-img{border-radius:16px;overflow:hidden;aspect-ratio:3/4;max-height:52vh}
+.pmodal-img img{width:100%;height:100%;object-fit:cover}
+.pmodal-body h2{margin-top:12px}
+.lock{text-align:center}
+.lock-dots{display:flex;gap:10px;justify-content:center;margin:16px 0}
+.lock-dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--burgundy);display:block}
+.lock-dots i.f{background:var(--burgundy)}
+.pad{display:grid;grid-template-columns:repeat(3,84px);gap:10px;justify-content:center;margin:8px 0}
+.pad button{height:62px;border-radius:50%;border:1.5px solid var(--line);background:#fff;font-size:24px;font-weight:700}
+.pad button:active{background:var(--burgundy);color:#fff}
+.lock-err{color:#B3261E;font-weight:600;min-height:20px;font-size:13.5px}
+.secret-box{width:100%;max-width:280px;margin:14px auto 0;display:block;border:1.5px solid var(--line);border-radius:12px;padding:11px 13px;background:#fff;text-align:center}
+.bio-btn{margin-top:12px;width:100%;max-width:280px}
+.hidden{display:none!important}
+.owner-tabs{display:flex;gap:8px;margin-bottom:14px}
+.owner-tabs button{flex:1;padding:10px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-weight:700;font-size:13.5px}
+.owner-tabs button.on{background:var(--burgundy);color:#fff;border-color:var(--burgundy)}
+.own-row{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px;margin-bottom:8px}
+.own-row img{width:48px;height:64px;object-fit:cover;border-radius:8px}
+.own-row .or-info{flex:1;min-width:0}
+.own-row .or-name{font-weight:700;font-size:13.5px;color:var(--burgundy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.own-row .or-meta{font-size:12px;color:var(--muted)}
+.own-row button{border:1.5px solid var(--line);border-radius:999px;padding:7px 12px;font-weight:700;font-size:12.5px;background:#fff}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%) translateY(20px);background:var(--char);color:#fff;padding:11px 18px;border-radius:999px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:.3s;z-index:200;max-width:92vw;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.install-steps{text-align:left;line-height:1.8;font-size:14.5px}
+.install-steps b{color:var(--burgundy)}
+</style>
+</head>
+<body>
+<header>
+  <div class="header-in">
+    <button class="brand" id="brandName" aria-label="Angel Collection"><b>Angel Collection</b><span>DAR ES SALAAM</span></button>
+    <div class="header-spacer"></div>
+    <button class="lang-toggle" id="langToggle">EN</button>
+    <button class="btn btn-gold" id="installBtn">⬇ <span data-i18n="install">Weka app</span></button>
+    <button class="cart-btn" id="cartBtn">🧺 <span data-i18n="cart">Kikapu</span> <span class="cart-count" id="cartCount">0</span></button>
+  </div>
+</header>
+
+<section class="hero">
+  <h1 data-i18n="heroTitle">Vaa kama malkia</h1>
+  <p data-i18n="heroSub">Nguo za kike, kiume na watoto — na viatu. Kutoka Uturuki, Dar es Salaam. Nunua mtandaoni, lipa kwa M-Pesa.</p>
+  <div class="cta-row">
+    <button class="btn btn-burg" id="shopNowBtn" data-i18n="shopNow">Anza kununua ↓</button>
+  </div>
+  <a class="tiktok-btn" id="tiktokBtn" href="#" target="_blank" rel="noopener">▶ <span data-i18n="tiktokLive">Tazama LIVE TikTok</span></a>
+</section>
+
+<div class="toolbar"><div class="wrap">
+  <input class="search" id="searchInput" data-i18n-ph="searchPh" placeholder="Tafuta gauni, nguo au viatu…">
+  <div class="chips" id="catChips"></div>
+  <div class="chips" id="sizeChips"></div>
+</div></div>
+
+<main class="wrap">
+  <div class="grid" id="productGrid"></div>
+  <div class="empty hidden" id="emptyCat"><b data-i18n="emptyTitle">Bado hakuna bidhaa hapa</b><span data-i18n="emptySub">Bidhaa mpya zinakuja — rudi tena hivi karibuni.</span></div>
+
+  <section class="info">
+    <h2 data-i18n="aboutTitle">Kuhusu duka</h2>
+    <p><span data-i18n="aboutText">Angel Collection ni duka la nguo za kike, kiume na watoto, na viatu — kutoka Uturuki. Tunapatikana Mikocheni kwa Nyerere na Mwenge TRA, Dar es Salaam. Tunatuma delivery Tanzania nzima na nchi jirani.</span></p>
+    <p style="margin-top:10px"><span data-i18n="callUs">Tupigie:</span> <span class="phones">0713 626 943 • 0757 307 603</span></p>
+    <p>Instagram: <b>@angelcollection_tz</b></p>
+  </section>
+</main>
+
+<footer>
+  <b>Angel Collection</b> • Mikocheni, Dar es Salaam<br>
+  <span data-i18n="footerNote">Nunua mtandaoni • Lipa kwa M-Pesa • Delivery Tanzania nzima</span>
+</footer>
+
+<nav class="bottom-nav">
+  <button class="nav-shop" id="navShop" data-i18n="shop">🛍️ Duka</button>
+  <button class="nav-cart" id="navCart">🧺 <span data-i18n="myCart">Kikapu changu</span> (<span id="navCartCount">0</span>)</button>
+</nav>
+
+<div class="overlay" id="overlay"></div>
+
+<div class="drawer" id="cartDrawer" role="dialog" aria-label="Kikapu">
+  <button class="drawer-close" data-close>✕</button>
+  <h2 data-i18n="myCart">Kikapu changu</h2>
+  <p class="sub" data-i18n="cartSub">Bidhaa zako zimehifadhiwa hapa. Oda inatumwa kwa WhatsApp, Mama anajibu na jumla (gauni + delivery), halafu unalipa kwa M-Pesa.</p>
+  <div id="cartItems"></div>
+  <div id="cartEmpty" class="empty"><b data-i18n="cartEmptyTitle">Kikapu chako kiko wazi</b><span data-i18n="cartEmptySub">Chagua gauni unalopenda na uweke kikapuni.</span></div>
+  <div id="cartFooter" class="hidden">
+    <div class="total-row"><span data-i18n="total">Jumla</span><span id="cartTotal">—</span></div>
+    <div class="note" id="priceNote"></div>
+    <h3 style="color:var(--burgundy);margin:14px 0 10px" data-i18n="yourDetails">Taarifa zako</h3>
+    <div class="field"><label data-i18n="fName">Jina lako</label><input id="coName" autocomplete="name"></div>
+    <div class="field"><label data-i18n="fPhone">Namba ya simu (WhatsApp)</label><input id="coPhone" inputmode="tel" autocomplete="tel"></div>
+    <div class="field"><label data-i18n="fTown">Mji / eneo lako</label><input id="coTown" data-i18n-ph="fTownPh" placeholder="Mf. Dar es Salaam, Arusha, Mwanza…"></div>
+    <div class="field"><label data-i18n="fArea">Anwani kamili ya delivery</label><textarea id="coArea" rows="2" data-i18n-ph="fAreaPh" placeholder="Mf. Mikocheni, Rose Garden Road — namba ya nyumba, mlango wa…"></textarea></div>
+    <button class="btn btn-wa" id="waOrderBtn" style="width:100%;padding:14px;font-size:16px">💬 <span data-i18n="sendWa">Tuma oda kwa WhatsApp</span></button>
+    <div id="mpesaStep" class="mpesa-box hidden">
+      <h3 data-i18n="payMpesa">Lipa kwa M-Pesa</h3>
+      <p style="font-weight:700;color:#B3261E;font-size:14.5px;line-height:1.55" data-i18n="waitTotal">⚠️ SUBIRI KWANZA — Mama atajibu WhatsApp na jumla ya mwisho (bei ya gauni + delivery). Delivery si bure. Lipa jumla hiyo tu, si bei ya gauni peke yake.</p>
+      <p style="font-size:13.5px;color:var(--muted)" data-i18n="mpesaScan">Scan QR hii au andika namba — inafanya kazi kutoka mitandao yote na benki.</p>
+      <img id="mpesaQrImg" alt="M-Pesa QR">
+      <div class="mpesa-num">50612917</div>
+      <div class="mpesa-name">ANGEL COLLECTION MIKOCHENI</div>
+      <p style="font-size:13px;color:var(--muted)" data-i18n="mpesaNote">Lipa kutoka mitandao yote na benki — si Vodacom tu.</p>
+      <button class="btn btn-burg" id="paidBtn" style="width:100%;padding:13px;margin-top:10px">✓ <span data-i18n="iPaid">Nimelipa — Thibitisha WhatsApp</span></button>
+      <button class="btn btn-ghost" id="backShopBtn" style="width:100%;padding:12px;margin-top:8px" data-i18n="backShop">Rudi dukani</button>
+    </div>
+  </div>
+</div>
+
+<div class="drawer" id="productModal" role="dialog" aria-label="Bidhaa">
+  <button class="drawer-close" data-close>✕</button>
+  <div class="pmodal-img"><img id="pmImg" alt=""></div>
+  <div class="pmodal-body">
+    <h2 id="pmName"></h2>
+    <p class="card-sizes" id="pmSizes"></p>
+    <p class="card-price" id="pmPrice"></p>
+    <p id="pmDesc" style="line-height:1.6;color:#4A423C;font-size:14.5px;margin-bottom:12px"></p>
+    <div class="size-pick" id="pmSizePick"></div>
+    <button class="btn btn-burg" id="pmAdd" style="width:100%;padding:13px" data-i18n="addCart">Weka kikapuni</button>
+  </div>
+</div>
+
+<div class="drawer" id="lockDrawer" role="dialog" aria-label="Mwenye duka">
+  <button class="drawer-close" data-close>✕</button>
+  <div class="lock">
+    <h2 id="lockTitle">Mwenye duka</h2>
+    <p class="sub" id="lockSub">Weka PIN yako ya tarakimu 6</p>
+    <div class="lock-dots" id="lockDots"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="lock-err" id="lockErr"></div>
+    <div class="pad" id="pinPad"></div>
+    <button class="btn btn-gold bio-btn hidden" id="bioBtn">👆 <span data-i18n="useFinger">Tumia alama ya kidole / uso</span></button>
+    <input class="secret-box" id="secretBox" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="">
+  </div>
+</div>
+
+<div class="drawer" id="ownerDrawer" role="dialog" aria-label="Eneo la mwenye duka">
+  <button class="drawer-close" data-close>✕</button>
+  <h2 data-i18n="ownerTitle">Eneo la mwenye duka</h2>
+  <p class="sub" data-i18n="ownerSub">Hapa unaongeza na kubadilisha bidhaa. Mabadiliko yanatumwa kwa Collin ili ayaweke dukani.</p>
+  <div class="owner-tabs">
+    <button id="tabProducts" class="on" data-i18n="tabProducts">Bidhaa</button>
+    <button id="tabSettings" data-i18n="tabSettings">Mipangilio</button>
+  </div>
+  <div id="ownerProducts">
+    <button class="btn btn-burg" id="addProductBtn" style="width:100%;padding:12px;margin-bottom:12px">＋ <span data-i18n="addProduct">Ongeza bidhaa mpya</span></button>
+    <div id="ownerList"></div>
+    <div class="note" data-i18n="ownerNote">Ukimaliza kubadilisha, tuma mabadiliko kwa Collin — ataweka dukani na wateja wataona baada ya dakika chache.</div>
+    <button class="btn btn-wa" id="sendChangesBtn" style="width:100%;padding:13px">💬 <span data-i18n="sendChanges">Tuma mabadiliko kwa Collin</span></button>
+    <button class="btn btn-ghost" id="copyJsonBtn" style="width:100%;padding:12px;margin-top:8px" data-i18n="copyJson">Nakili orodha ya bidhaa</button>
+  </div>
+  <div id="ownerSettings" class="hidden">
+    <div class="field"><label>TikTok (link ya LIVE)</label><input id="setTiktok" placeholder="https://www.tiktok.com/@angelcollection_tz"></div>
+    <button class="btn btn-burg" id="saveTiktokBtn" style="width:100%;padding:12px" data-i18n="save">Hifadhi</button>
+    <h3 style="color:var(--burgundy);margin:18px 0 10px" data-i18n="securityTitle">Usalama</h3>
+    <button class="btn btn-gold" id="changePinBtn" style="width:100%;padding:12px;margin-bottom:8px" data-i18n="changePin">Badilisha PIN</button>
+    <button class="btn btn-gold hidden" id="regBioBtn" style="width:100%;padding:12px;margin-bottom:8px">👆 <span data-i18n="regFinger">Washa alama ya kidole / uso</span></button>
+    <button class="btn btn-gold" id="changeWordBtn" style="width:100%;padding:12px" data-i18n="changeWord">Badilisha neno la siri</button>
+    <p class="note" id="bioNote"></p>
+  </div>
+</div>
+
+<div class="drawer" id="editDrawer" role="dialog" aria-label="Hariri bidhaa">
+  <button class="drawer-close" data-close>✕</button>
+  <h2 id="editTitle">Hariri bidhaa</h2>
+  <p class="sub" data-i18n="editSub">Jaza taarifa za bidhaa. Bei ukiiacha wazi, wateja watauliza WhatsApp.</p>
+  <div class="field"><label data-i18n="eName">Jina la bidhaa</label><input id="eName"></div>
+  <div class="field"><label data-i18n="eCat">Kundi</label><select id="eCat"><option value="women">Wanawake</option><option value="men">Wanaume</option><option value="children">Watoto</option><option value="shoes">Viatu</option></select></div>
+  <div class="field"><label data-i18n="ePrice">Bei (TZS) — acha wazi kama ni "uliza WhatsApp"</label><input id="ePrice" inputmode="numeric"></div>
+  <div class="field"><label data-i18n="eSizes">Size (andika kwa koma: 44,46,48)</label><input id="eSizes" placeholder="44,46,48"></div>
+  <div class="field"><label data-i18n="eStock">Idadi iliyopo (stock) — acha wazi kama hujui</label><input id="eStock" inputmode="numeric"></div>
+  <div class="field"><label data-i18n="ePhoto">Link ya picha (kwa bidhaa mpya)</label><input id="ePhoto" placeholder="https://…"></div>
+  <div class="field"><label data-i18n="eDesc">Maelezo mafupi</label><textarea id="eDesc" rows="2"></textarea></div>
+  <label style="display:flex;gap:8px;align-items:center;font-weight:600;font-size:14px;margin-bottom:14px"><input type="checkbox" id="eNew" style="width:18px;height:18px"> <span data-i18n="eNew">Mpya (onyesha beji "Mpya")</span></label>
+  <button class="btn btn-burg" id="saveProductBtn" style="width:100%;padding:13px" data-i18n="save">Hifadhi</button>
+  <button class="btn btn-ghost" id="deleteProductBtn" style="width:100%;padding:12px;margin-top:8px;color:#B3261E" data-i18n="delete">Futa bidhaa hii</button>
+</div>
+
+<div class="drawer" id="accountDrawer" role="dialog" aria-label="Akaunti">
+  <button class="drawer-close" data-close>✕</button>
+  <h2 data-i18n="accountTitle">Akaunti yangu</h2>
+  <p class="sub" data-i18n="accountSub">Weka akaunti ili kikapu chako kihifadhiwe — au endelea kama mgeni.</p>
+  <div class="field"><label data-i18n="fName">Jina lako</label><input id="acName" autocomplete="name"></div>
+  <div class="field"><label data-i18n="fPhone">Namba ya simu</label><input id="acPhone" inputmode="tel" autocomplete="tel"></div>
+  <div class="field"><label>PIN (tarakimu 4)</label><input id="acPin" inputmode="numeric" maxlength="4"></div>
+  <button class="btn btn-burg" id="acSaveBtn" style="width:100%;padding:13px" data-i18n="saveAccount">Hifadhi akaunti</button>
+  <button class="btn btn-ghost" id="acLogoutBtn" style="width:100%;padding:12px;margin-top:8px" data-i18n="logout">Toka kwenye akaunti</button>
+</div>
+
+<div class="drawer" id="installDrawer" role="dialog" aria-label="Weka app">
+  <button class="drawer-close" data-close>✕</button>
+  <h2 data-i18n="installTitle">Weka app kwenye simu yako</h2>
+  <div class="install-steps" id="installSteps"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="images.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

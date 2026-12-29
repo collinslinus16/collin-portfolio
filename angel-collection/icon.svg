@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="96" fill="#6B1F2A"/>
+<rect x="24" y="24" width="464" height="464" rx="80" fill="none" stroke="#C9A227" stroke-width="6"/>
+<text x="256" y="300" font-family="Georgia, 'Times New Roman', serif" font-size="180" fill="#F5E6C8" text-anchor="middle">AC</text>
+<text x="256" y="380" font-family="Georgia, 'Times New Roman', serif" font-size="34" fill="#C9A227" text-anchor="middle">ANGEL COLLECTION</text>
+</svg>
