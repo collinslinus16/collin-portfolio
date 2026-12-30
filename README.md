@@ -1,60 +1,106 @@
-# Collin Linus Bachwa — Interactive 3D Portfolio
+# Collin Linus Bachwa — Real Portfolio (front page)
 
-**Live demo:** https://collinslinus16.github.io/collin-portfolio/
+A clean front page for **https://collinslinus16.github.io/collin-portfolio/** — a coded stick man
+walks a curved road toward ten huge realistic doors in a symmetric protractor arc. Drag the
+stick man to a door and he opens it himself and steps into a whole living world inside.
+No school is named anywhere on the site.
 
-A drivable 3D portfolio. Drive a Tesla-style sedan around a bright 3D world to explore my projects, my journey, my grades and my socials — or open the plain 2D version with `?2d` (no WebGL needed).
+## Tech stack (plain static site — no build step, no backend)
 
-## About me
+- **HTML5 + CSS3** — front scene, curved door hall, realistic doors, typography, pinned stage.
+- **JavaScript** — drag-only stick man, pull-string bulb physics + gyroscope tilt, rotating
+  code-style intro, room logic, Web Animations API transitions.
+- **Three.js / WebGL** — lives in the preserved drivable 3D world under `3d/`.
+- **Canvas 2D** — the Playable Resume orb game and the My Brain audio visualiser.
+- **GSAP (CDN, guarded)** — door-leaf swing only; everything still works if it fails to load.
+- **JSON data files** — `data/grades.json`, `data/journey.json`, `data/github.json` hold the
+  rooms' real content (grades, journey stations, GitHub snapshot). The pages render from them.
+- **LocalStorage** — remembers which doors the visitor opened and which resume orbs they
+  collected, so the Resume Snapshot survives a reload.
+- **No service worker, no offline support, no PWA manifest, no installable app** — this is a
+  plain website link, by his choice.
 
-I'm Collin Linus Bachwa, a first-year **Computer Systems Technician (T141)** student at **George Brown Polytechnic, Toronto**, graduating April 2028. GPA **3.76 / 4.0**. I'm looking for a **Summer 2027 internship** in Toronto (May–August 2027).
+## Files
 
-- 📧 collinslinus16@gmail.com
-- 💼 [LinkedIn](https://www.linkedin.com/in/collin-bachwa)
-- 📸 [Instagram @collin_b17](https://www.instagram.com/collin_b17)
-- 🐙 [GitHub](https://github.com/collinslinus16)
+| File | What it is |
+| --- | --- |
+| `index.html` | Front scene + all ten door rooms |
+| `styles.css` | All styling (front scene + rooms) |
+| `app.js` | All logic (arc, drag, bulb, rooms, game, player, JSON rendering) |
+| `resume.pdf` | Current Canadian resume (1-page, ATS-friendly) |
+| `data/grades.json` | Fall 2026 grades (GPA 3.76) + Winter 2027 course codes |
+| `data/journey.json` | Journey transit-map stations + artifacts |
+| `data/github.json` | Real GitHub snapshot: 109 contributions, Dec 30, 2026 |
+| `assets/door-wood.webp` | Photorealistic door face (tinted per door) |
+| `assets/asphalt.webp` | Road texture |
+| `assets/bengicela.jpg` | Bengicela cover art (Apple, 600×600) |
+| `assets/pyramid-poster.jpg` | Real screenshot from inside the 3D world |
+| `assets/door-inside-*.jpg` | Room hero backdrops (gallery, coastal road, maker lab) |
 
-## What you can do in it
+## The ten doors
 
-- **Drive** — steering wheel, keyboard or touch pad, with speed, boost strips, bounce pads and hidden secret boxes to find
-- **Projects** — drive up to a project island to open its case study
-- **GTA Toronto layer** — 8 Toronto locals to talk to and 6 missions (Creator Delivery, Lab Run, Cookie Run, Gift for the Tree, Strike Night and more)
-- **Christmas tree** — open a surprise gift and get a personal Christmas 2026 card, or leave a gift for me
-- **Achievements** — 44 to unlock, with rewards that repaint the car
-- **2D fallback** — if WebGL can't start, the whole portfolio (projects, journey, grades, résumé, missions, gifts, socials) shows on one page
+1. **My Journey So Far** — living transit map, Dar es Salaam → Toronto, stations with artifacts.
+2. **3D** — the drivable 3D world, intact, under `3d/`; SpiderBall prototype signpost.
+3. **AI Making** — demo arcade: CALEL bench (scripted demo, canned answers — never a live chat),
+   ATLAS size-vs-speed slider (no invented numbers), Hand Figure Filter camera bench,
+   Angel Collection micro-storefront.
+4. **Coursework** — lab desk: network topology, Linux terminal (JavaScript simulation, canned
+   commands — not a real shell), SQL preview (COMP 1238), live code snippets (COMP 1234).
+5. **Academic** — transcript wall, 3.76 centerpiece, term toggle Fall 2026 → Winter 2027 →
+   Road to April 2028; hover illuminates grade + skill.
+6. **Internship** — Role Fit switcher (IT Support / Cloud & Systems / Cybersecurity /
+   Web & Full-Stack) with availability, email, calendar/resume buttons. Built first.
+7. **Contact** — pegboard; tapping the email copies it ("Copied to clipboard ✓").
+8. **Playable Resume** — orb game filling a live Resume Snapshot + "Skip & Grab PDF", no email gate.
+9. **GitHub** — green glass tile wall from the real snapshot + three pinned repos.
+10. **My Brain** — minimal: Bengicela softly, visible mute/play toggle, plaque
+    "Intentionally empty — space reserved for what I build next."
 
-## Projects
+## Planned repo layout (deploy into `collinslinus16/collin-portfolio`, branch `main`)
 
-| Project | What it is | Stack |
-| --- | --- | --- |
-| **CALEL AI** | My AI assistant — chat, voice and vision | Python, JavaScript, AI APIs |
-| **ATLAS** | Local AI chat app that runs on your own computer with Ollama — your chats never leave your machine | Python, JavaScript, Ollama |
-| **SPIDERBALL** | A 3D ball game | Godot 4.8 |
-| **Portfolio Website** | This portfolio — a drivable 3D world | Three.js, HTML, CSS, JavaScript |
+The new site becomes the front page at the SAME link — the Instagram bio link does not change.
 
-ATLAS lives in its own repo: [collinslinus16/atlas-app](https://github.com/collinslinus16/atlas-app).
-
-## Tech stack
-
-Three.js (self-contained, no CDN), HTML, CSS, JavaScript. Fonts are self-hosted. Progress, achievements, gifts and secrets persist in `localStorage`.
-
-## Run it locally
-
-```sh
-npm start
+```
+collin-portfolio/                      (repo root)
+├── index.html                         NEW front page (this build)
+├── styles.css                         NEW
+├── app.js                             NEW
+├── resume.pdf                         REPLACE (new 62,543-byte Canadian resume)
+├── data/                              NEW (grades.json, journey.json, github.json)
+├── assets/                            NEW (door-wood.webp, asphalt.webp, bengicela.jpg,
+│                                        pyramid-poster.jpg, door-inside-*.jpg)
+├── angel-collection/                  UNTOUCHED (separate project copy already in the repo)
+├── 3d/                                MOVE the existing drivable world here, unchanged:
+│   ├── index.html                     (was repo-root index.html, 5,073,682 bytes, self-contained)
+│   ├── assets/                        (was repo-root assets/ — images + video + music)
+│   ├── src/                           (was repo-root src/ — build source)
+│   ├── vendor/                        (was repo-root vendor/three.module.js)
+│   ├── package.json                   (was repo-root package.json)
+│   └── package-lock.json              (was repo-root package-lock.json)
+└── README.md                          REWRITE (this file)
 ```
 
-Open `http://localhost:4173`. Or just open `index.html` — the page is a single self-contained file (3D engine, fonts, photos and résumé are embedded), except the music tracks, which load from `assets/music/`.
+Why the move works: the live 3D world is fully self-contained in its root `index.html`
+(no external JS/CSS, no importmap, no module scripts). Its only external asset references
+are RELATIVE (`assets/music/`, `assets/og-christmas-gift.jpg`), and `src/` imports are
+relative too (`./interaction.js`, `../vendor/three.module.js`). Moving the whole group
+together under `3d/` keeps every relative reference intact. The 3D door links to relative
+`3d/`, so it works from the front page.
 
-## Structure
+**Deployment note:** binary assets (`.webp`, `.jpg`, `.pdf`) cannot go through the
+text-only `github push-files` tool — they must be uploaded through the GitHub web UI
+in the browser. Text files (`index.html`, `styles.css`, `app.js`, `data/*.json`,
+`README.md`) can go through push-files. The `3d/` move (rename of the 5 MB `index.html`
+plus the big media files) also needs the web UI or a git move.
 
-- `index.html` — the whole portfolio in one file; this is what GitHub Pages serves
-- `assets/music/` — the soundtrack tracks (`Boy.mp3`, `Baguira.mp3`, `Sudo.mp3`), uploaded separately
-- `assets/og-christmas-gift.jpg` — the share-preview image for the Christmas gift link, uploaded separately
-- `resume.pdf` — my résumé (also embedded in the page)
-- `src/` — a separate experimental modular Three.js track (not what the live site serves)
-- `vendor/` — local Three.js r166 module used by the `src/` track
-- `package.json` — `npm start` serves the site, `npm test` checks the `src/` modules
+## Accuracy rules baked into this build
 
-## The Journey 2025–2028
-
-Retail Assistant, E&C Luxe (Tanzania, Apr–Dec 2025) → Procurement Apprentice, LALCE (2025) → Open House Tour Guide, George Brown (Oct 2026) → Welcome Desk Student Ambassador, George Brown (Jan–Apr 2027) → Computer Systems Technician, George Brown (2026–2028, current).
+- No school name, no campus name, on any page or room.
+- "Procurement Apprentice" for the LALCE role (his wording).
+- No engine claim for SpiderBall — signpost says "SpiderBall prototype" only.
+- Course-code/topic pairings only where verified: SQL → COMP 1238, code → COMP 1234.
+  Networks and Linux are shown without a course code.
+- CALEL bench is a scripted demo with canned answers — labelled as such, never a live chat.
+- ATLAS slider shows the size/speed trade-off with no benchmark numbers.
+- GitHub wall uses the real snapshot (109 contributions, Dec 30, 2026) — no live API claim.
+- Bengicela artist credit follows Apple (MaWhoo, GL_Ceejay & Thukuthela).

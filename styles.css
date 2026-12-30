@@ -1,0 +1,335 @@
+/* Collin Linus Bachwa — real portfolio. Front scene + ten living door-worlds.
+   Stack: HTML + CSS (custom properties, 3D transforms, transitions) + JS +
+   inline SVG (stick man, bulb) + Canvas (resume game, brain visualiser) +
+   GSAP (door swing, guarded) + Web Animations API (step-through, chain snap) +
+   Web Audio + device sensors. Real content in data/*.json; progress in LocalStorage.
+   Plain static site — no backend, no service worker, no PWA.
+   The drivable 3D world (Three.js / WebGL) lives at /3d/. */
+
+:root{
+  --wall:#f7f4ec;
+  --wall-2:#f2eee1;
+  --ink:#17150f;
+  --ink-soft:#3d3a33;
+  --brass:#b08d3e;
+  --brass-dark:#8a6a25;
+  --mono:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{font-family:var(--sans);background:var(--wall);color:var(--ink);overflow:hidden;overscroll-behavior:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+a{color:inherit}
+img{display:block;max-width:100%}
+
+/* ---------- stage: bright clean world, plain wall, NO lines / grid / pattern ---------- */
+#stage{position:fixed;inset:0;overflow:hidden;background:var(--wall)}
+.wall{position:absolute;inset:0;background:
+  radial-gradient(1200px 520px at 50% -8%,#fffdf6 0%,rgba(255,253,246,0) 70%),
+  linear-gradient(180deg,#f8f5ee 0%,#f4f0e3 100%)}
+#roadSvg{position:absolute;left:0;bottom:0;width:100%;height:47%;z-index:2}
+#arc{position:absolute;inset:0;z-index:5}
+
+/* ---------- doors: huge, thick, realistic, symmetric protractor arc ---------- */
+.door{position:absolute;transform-origin:50% 100%;will-change:transform,left,top;
+  background:#e9e2cf;padding:6px;border-radius:3px;
+  box-shadow:0 14px 28px rgba(74,56,24,.28),0 3px 8px rgba(74,56,24,.22)}
+.door-face{position:absolute;inset:6px;background-image:url("assets/door-wood.webp");
+  background-size:cover;background-position:center;border-radius:2px;overflow:hidden;
+  transform-origin:left center;transition:transform .8s cubic-bezier(.6,.05,.2,1);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.14)}
+.door-tint{position:absolute;inset:0;mix-blend-mode:multiply;pointer-events:none}
+.door-shade{position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.12) 0%,rgba(255,255,255,0) 26%,rgba(0,0,0,0) 62%,rgba(0,0,0,.22) 100%)}
+.door-glow{position:absolute;inset:6px;border-radius:2px;opacity:0;transition:opacity .6s;
+  background:radial-gradient(120% 90% at 50% 42%,#ffe9b0 0%,#ffcf7d 46%,#c98f3d 100%);pointer-events:none}
+.door.open .door-face{transform:perspective(720px) rotateY(-72deg)}
+.door.open .door-glow{opacity:1}
+.door-handle{position:absolute;right:11%;top:52%;width:24%;height:9px;border-radius:5px;
+  background:linear-gradient(180deg,#e3c169 0%,#a8822f 55%,#7c5d1d 100%);
+  box-shadow:0 1px 3px rgba(0,0,0,.45);pointer-events:none}
+.door-handle::before{content:"";position:absolute;left:-9px;top:50%;width:11px;height:11px;
+  transform:translateY(-50%);border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#f0d68a,#a8822f 70%);box-shadow:0 1px 2px rgba(0,0,0,.4)}
+.door-slot{position:absolute;left:50%;bottom:8%;transform:translateX(-50%);width:36%;height:8px;
+  border-radius:2px;background:linear-gradient(180deg,#e3c169,#8a6a25);
+  box-shadow:0 1px 2px rgba(0,0,0,.45),inset 0 1px 1px rgba(255,255,255,.5);pointer-events:none}
+.door-note{position:absolute;right:14%;top:26%;width:26%;height:20%;background:#fdfbf3;
+  border-radius:1px;box-shadow:0 1px 3px rgba(0,0,0,.3);transform:rotate(2deg);pointer-events:none}
+.plaque{position:absolute;left:50%;transform:translateX(-50%);z-index:2;
+  background:#fffef9;color:#2a2620;border:1px solid #e3dcc9;border-radius:4px;
+  box-shadow:0 2px 7px rgba(60,45,20,.16);padding:5px 9px;text-align:center;
+  font:600 12px/1.25 var(--mono);letter-spacing:.01em;white-space:normal;overflow-wrap:break-word}
+.plaque small{display:block;font-weight:500;color:#6d675a;font-size:9px;letter-spacing:.06em}
+
+/* ---------- stick man: NO box, NO outline, NO background — ever ---------- */
+#walker{position:absolute;z-index:30;width:84px;aspect-ratio:60/120;
+  background:transparent !important;border:0 !important;outline:0 !important;
+  box-shadow:none !important;cursor:grab;touch-action:none;
+  user-select:none;-webkit-user-select:none;will-change:transform,left,top}
+#walker:active{cursor:grabbing}
+#walker svg{display:block;width:100%;height:100%;overflow:visible;background:transparent}
+#walker,#walker *{outline:none !important;border:none !important;box-shadow:none !important}
+#walker .hit{fill:rgba(0,0,0,0);stroke:none}
+#walker .fig{stroke:#111;stroke-width:4.4;stroke-linecap:round;stroke-linejoin:round;fill:none}
+#walker .limb{transform-box:fill-box}
+#walker.walking .leg-l{animation:swing .42s ease-in-out infinite alternate}
+#walker.walking .leg-r{animation:swing .42s ease-in-out infinite alternate-reverse}
+#walker.walking .arm-l{animation:swing2 .42s ease-in-out infinite alternate-reverse}
+#walker.walking .arm-r{animation:swing2 .42s ease-in-out infinite alternate}
+#walker.walking .bob{animation:bob .42s ease-in-out infinite alternate}
+@keyframes swing{from{transform:rotate(26deg)}to{transform:rotate(-26deg)}}
+@keyframes swing2{from{transform:rotate(20deg)}to{transform:rotate(-20deg)}}
+@keyframes bob{from{transform:translateY(0)}to{transform:translateY(-3px)}}
+#walker.flip .flipwrap{transform:scaleX(-1)}
+
+/* ---------- intro / pills ---------- */
+.intro{position:absolute;left:4.5%;top:4.5%;z-index:20;max-width:48%}
+.kicker{font:600 clamp(13px,1.5vw,17px)/1.3 var(--mono);color:#5c564a;letter-spacing:.02em}
+.iam{font-size:clamp(42px,7.2vw,86px);line-height:.98;font-weight:800;letter-spacing:-.02em;margin-top:6px}
+.typed{margin-top:14px;display:inline-block;background:#17150f;color:#e8f5e9;border-radius:9px;
+  padding:11px 15px;font:500 clamp(14px,1.9vw,22px)/1.4 var(--mono);
+  box-shadow:0 8px 22px rgba(23,21,15,.22);max-width:100%}
+.typed .tok-k{color:#8ab4ff}.typed .tok-v{color:#7dd3a8}.typed .tok-s{color:#ffd479}
+.typed .tok-role{font-weight:700}
+.caret{display:inline-block;width:.6em;height:1.05em;background:#7dd3a8;vertical-align:-.16em;
+  margin-left:2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.sub{margin-top:16px;font-size:clamp(14px,1.6vw,18px);line-height:1.5;color:var(--ink-soft);max-width:540px}
+.sub b{color:var(--ink)}
+.pills{position:absolute;right:3%;bottom:4%;z-index:20;display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.pill{background:#fff;border:1px solid #e2dccb;border-radius:999px;padding:9px 17px;
+  font:600 13px/1 var(--mono);box-shadow:0 3px 10px rgba(60,45,20,.1);white-space:nowrap}
+
+/* ---------- hanging bulb: real string, real pull, tilts with the phone ---------- */
+#bulb{position:absolute;top:0;right:5.5%;width:118px;height:250px;z-index:45;
+  transform-origin:50% 0;will-change:transform}
+#bulb .cord{width:2px;height:86px;margin:0 auto;background:linear-gradient(180deg,#8a7a5c,#5d4f38)}
+#bulb .socket{width:30px;height:34px;margin:0 auto;border-radius:5px 5px 7px 7px;
+  background:linear-gradient(90deg,#8a6a25,#e3c169 45%,#8a6a25);
+  box-shadow:0 2px 5px rgba(0,0,0,.35)}
+#bulb .glass{width:74px;height:96px;margin:-2px auto 0;overflow:visible}
+#bulb .glass .bulb-glass{fill:rgba(255,250,235,.92);stroke:rgba(120,100,60,.35);stroke-width:1.5}
+#bulb .glass .filament{stroke:#7a6a4a;stroke-width:2;fill:none}
+#bulb.on .glass .bulb-glass{fill:#fff6d8}
+#bulb.on .glass .filament{stroke:#ff9d00}
+#bulb.on .glass{filter:drop-shadow(0 0 22px rgba(255,205,110,.95)) drop-shadow(0 0 60px rgba(255,190,80,.5))}
+#bulb .chain{margin:2px auto 0;width:20px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+#bulb .chain:active{cursor:grabbing}
+#bulb .chain circle{fill:#c9a94f;stroke:#8a6a25;stroke-width:.8}
+#bulb .chain .ball{fill:#b08d3e}
+#bulb .pullhint{margin-top:6px;text-align:center;font:600 10px/1.2 var(--mono);color:#8a8371;letter-spacing:.08em}
+#darkness{position:absolute;inset:0;z-index:40;pointer-events:none;opacity:0;transition:opacity .55s;
+  background:radial-gradient(circle 320px at var(--bx,88%) var(--by,150px),rgba(0,0,0,0) 0%,rgba(0,0,0,0) 26%,rgba(2,2,8,.93) 100%)}
+body.lights-off #darkness{opacity:1}
+body.lights-off .intro,body.lights-off .pills{opacity:.25}
+
+/* ---------- rooms: a giant doorway into a whole living world ---------- */
+.room{position:fixed;inset:0;z-index:100;display:none;background:#141210}
+.room.open{display:block;animation:stepIn .5s cubic-bezier(.2,.7,.2,1) both}
+@keyframes stepIn{from{opacity:0;transform:scale(1.16)}to{opacity:1;transform:scale(1)}}
+.room-bg{position:absolute;inset:0;background-size:cover;background-position:center}
+.room-frame{position:absolute;inset:0;pointer-events:none;z-index:3;
+  border:24px solid #6e4a2c;box-shadow:inset 0 0 0 3px #8a6238,inset 0 0 70px rgba(0,0,0,.45)}
+.room-tag{position:absolute;top:26px;left:50%;transform:translateX(-50%);z-index:5;
+  background:#fffef9;color:#2a2620;border:1px solid #e3dcc9;border-radius:5px;
+  box-shadow:0 3px 10px rgba(0,0,0,.3);padding:7px 14px;font:700 13px/1.2 var(--mono);letter-spacing:.04em}
+.room-body{position:absolute;inset:26px;z-index:4;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  padding:64px clamp(16px,6vw,90px) 110px;scrollbar-width:thin}
+.room-card{background:rgba(18,16,12,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  border:1px solid rgba(255,255,255,.14);border-radius:18px;color:#f4f1e8;
+  padding:clamp(18px,3vw,34px);max-width:860px;margin:0 auto 22px;
+  box-shadow:0 18px 44px rgba(0,0,0,.4)}
+.room-card h2{font:700 clamp(22px,3.4vw,34px)/1.15 var(--sans);letter-spacing:-.01em}
+.room-card h2 .path{font:600 13px/1 var(--mono);color:#9be9a8;display:block;margin-bottom:8px;letter-spacing:.05em}
+.room-card p{margin-top:12px;font-size:clamp(15px,1.8vw,18px);line-height:1.6;color:#e6e1d3}
+.room-card p b,.room-card li b{color:#fff}
+.room-card ul{margin:14px 0 0 20px;font-size:clamp(15px,1.8vw,18px);line-height:1.65;color:#e6e1d3}
+.room-card a{color:#9be9a8}
+.btn{display:inline-block;margin-top:18px;background:#9be9a8;color:#12230f;font:700 15px/1 var(--mono);
+  padding:13px 20px;border-radius:10px;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.room-card a.btn{color:#12230f}
+.room-card a.btn.ghost{color:#f4f1e8}
+.btn.ghost{background:transparent;color:#f4f1e8;border:1px solid rgba(244,241,232,.5)}
+.btn + .btn{margin-left:10px}
+.cdback{position:absolute;left:36px;bottom:32px;z-index:6;background:#17150f;color:#9be9a8;
+  border:1px solid #3a3a34;padding:11px 18px;border-radius:9px;font:700 15px/1 var(--mono);
+  box-shadow:0 8px 20px rgba(0,0,0,.5)}
+.cdback:hover{border-color:#9be9a8}
+.room-man{position:absolute;right:7%;bottom:36px;width:58px;z-index:4;opacity:.96;pointer-events:none}
+.room-man svg{display:block;width:100%;overflow:visible}
+.room-man .fig{stroke:#111;stroke-width:4.4;stroke-linecap:round;fill:none}
+.tl{margin-top:18px;display:grid;gap:14px}
+.tl .beat{display:flex;gap:14px;align-items:flex-start}
+.tl .dot{flex:0 0 14px;width:14px;height:14px;border-radius:50%;background:#9be9a8;margin-top:5px;
+  box-shadow:0 0 0 4px rgba(155,233,168,.22)}
+.tl .beat b{display:block;font-size:clamp(15px,1.9vw,18px)}
+.tl .beat span{color:#cfc9b8;font-size:clamp(14px,1.7vw,16px);line-height:1.5}
+table.grades{width:100%;margin-top:16px;border-collapse:collapse;font-size:clamp(14px,1.8vw,17px)}
+table.grades th,table.grades td{padding:10px 8px;border-bottom:1px solid rgba(255,255,255,.14);text-align:left}
+table.grades th{font:700 12px/1 var(--mono);color:#9be9a8;letter-spacing:.06em}
+table.grades td.g{font:700 16px var(--mono);color:#ffd479}
+.gpa-big{font:800 clamp(40px,7vw,64px)/1 var(--sans);margin-top:10px}
+.gpa-big small{font:600 15px var(--mono);color:#9be9a8;vertical-align:middle;margin-left:8px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-top:18px}
+.card{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:18px}
+.card h3{font-size:17px}.card p{font-size:14.5px;margin-top:8px;line-height:1.55}
+.socials{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+.socials a{display:flex;align-items:center;gap:9px;background:rgba(255,255,255,.08);
+  border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:11px 17px;
+  text-decoration:none;font:600 14px var(--mono);color:#f4f1e8}
+.socials a:hover{border-color:#9be9a8}
+.socials svg{width:19px;height:19px;flex:0 0 19px}
+/* GitHub graph: real data, snapshot Dec 30 2026 */
+.gh-total{font:700 clamp(20px,3vw,28px)/1.2 var(--sans);margin-top:12px}
+.gh-total small{font:600 13px var(--mono);color:#9be9a8;display:block;margin-top:4px}
+.gh-grid{display:grid;grid-template-rows:repeat(7,11px);grid-auto-flow:column;grid-auto-columns:11px;
+  gap:3px;margin-top:18px;overflow-x:auto;padding-bottom:6px}
+.gh-cell{width:11px;height:11px;border-radius:2.5px;background:#ebedf0}
+.gh-cell.l1{background:#9be9a8}.gh-cell.l2{background:#40c463}
+.gh-cell.l3{background:#30a14e}.gh-cell.l4{background:#216e39}
+.gh-legend{display:flex;gap:5px;align-items:center;margin-top:10px;font:600 11px var(--mono);color:#cfc9b8}
+.gh-legend i{width:11px;height:11px;border-radius:2.5px;display:inline-block}
+.repos{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:20px}
+.repo{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:15px 17px}
+.repo a{font:700 15px var(--mono);color:#9be9a8;text-decoration:none}
+.repo p{font-size:13.5px;color:#cfc9b8;margin-top:6px;line-height:1.5}
+.repo span{font:600 11px var(--mono);color:#8a8371}
+/* Brain player */
+.player{display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin-top:18px}
+.player img{width:132px;height:132px;border-radius:12px;box-shadow:0 10px 26px rgba(0,0,0,.5)}
+.player .meta b{display:block;font-size:19px}
+.player .meta span{color:#cfc9b8;font-size:14px;line-height:1.5}
+.playbtn{margin-top:12px;background:#9be9a8;color:#12230f;border-radius:999px;
+  padding:11px 22px;font:700 14px var(--mono)}
+#viz{width:100%;height:64px;margin-top:18px;background:rgba(255,255,255,.06);border-radius:10px}
+.progress{height:6px;background:rgba(255,255,255,.16);border-radius:3px;margin-top:14px;overflow:hidden}
+.progress i{display:block;height:100%;width:0%;background:#9be9a8;border-radius:3px}
+/* Playable resume game */
+#gameBox{position:relative;height:280px;margin-top:18px;border-radius:14px;overflow:hidden;
+  background:linear-gradient(180deg,#22331f 0%,#16241a 60%,#0e1a10 100%);
+  border:1px solid rgba(255,255,255,.16);touch-action:none}
+#gameCanvas{position:absolute;inset:0;width:100%;height:100%}
+.game-hint{font:600 12px var(--mono);color:#9be9a8;margin-top:10px}
+.orb-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:16px}
+.orb-item{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.13);border-radius:10px;
+  padding:12px 14px;font-size:14px;color:#cfc9b8}
+.orb-item.got{border-color:#9be9a8;color:#f4f1e8}
+.orb-item.got::before{content:"● ";color:#9be9a8}
+.orb-item::before{content:"○ ";color:#8a8371}
+
+@media (max-width:700px){
+  .intro{max-width:64%;left:5%;top:3.5%}
+  .sub{max-width:92%}
+  #bulb{right:3%;width:92px;height:210px;transform-origin:50% 0}
+  #bulb .cord{height:64px}
+  .pills{right:4%;bottom:3%}
+  .pill{padding:7px 12px;font-size:11px}
+  .room-frame{border-width:14px}
+  .room-body{inset:16px;padding:56px 14px 100px}
+  .cdback{left:22px;bottom:22px}
+  .room-man{right:5%;bottom:24px;width:44px}
+  .room-tag{top:18px;font-size:11px;padding:6px 10px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.01ms !important;transition-duration:.01ms !important}
+}
+
+/* ---------- visited doors: a small brass tick on the plaque ---------- */
+.door.visited .plaque::after{content:" ✓";color:#2e6b4f;font-weight:700}
+
+/* ---------- Journey: living transit map ---------- */
+.transit{margin-top:22px}
+.t-track{position:relative;height:4px;background:rgba(255,255,255,.18);border-radius:2px;margin:26px 10px 0}
+.t-fill{position:absolute;left:0;top:0;height:100%;width:0;background:#9be9a8;border-radius:2px;transition:width .5s}
+.t-stations{display:flex;justify-content:space-between;margin-top:-14px;position:relative}
+.t-station{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 2px}
+.t-dot{width:16px;height:16px;border-radius:50%;background:#5c564a;border:3px solid #f4f1e8;box-shadow:0 0 0 2px rgba(255,255,255,.15);transition:background .3s}
+.t-station.lit .t-dot{background:#9be9a8}
+.t-station.active .t-dot{background:#ffd479;box-shadow:0 0 0 4px rgba(255,212,121,.3)}
+.t-name{font:600 11px/1.3 var(--mono);color:#cfc9b8;text-align:center}
+.t-station.active .t-name{color:#fff}
+.t-artifact{margin-top:20px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:16px 18px}
+.t-artifact b{display:block;font-size:17px}
+.t-artifact span{display:block;margin-top:6px;color:#cfc9b8;line-height:1.55;font-size:15px}
+
+/* ---------- AI Making benches ---------- */
+.bench h2{font-size:clamp(18px,2.6vw,24px)}
+.calel-q{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.calel-q button{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);color:#f4f1e8;border-radius:999px;padding:9px 15px;font:600 13px var(--mono)}
+.calel-q button.active{border-color:#9be9a8;color:#9be9a8}
+.calel-a{margin-top:14px;background:rgba(0,0,0,.3);border-radius:10px;padding:14px 16px;font-size:15px;line-height:1.6;color:#e6e1d3;min-height:64px}
+#atlasSlider{width:100%;margin-top:16px;accent-color:#9be9a8}
+.atlas-read{margin-top:10px;color:#9be9a8;font-weight:600}
+.hf-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+.hf-row .btn{margin-top:0}
+.chip{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:9px 14px;font:600 13px var(--mono);color:#f4f1e8}
+.chip.active{border-color:#c792ea;color:#c792ea}
+#hfVideo{width:100%;max-height:300px;border-radius:12px;margin-top:14px;background:#000;object-fit:cover}
+.hf-demo{margin-top:14px;background:rgba(255,255,255,.05);border:1px dashed rgba(255,255,255,.25);border-radius:12px;padding:18px;display:flex;gap:16px;align-items:center}
+.hf-demo svg{width:64px;height:64px;flex:0 0 64px}
+.hf-demo span{color:#cfc9b8;font-size:14px;line-height:1.5}
+.hf-note{margin-top:10px;color:#ffd479;font-size:14px}
+.shop-rows{display:grid;gap:10px;margin-top:16px}
+.shop-row{display:flex;flex-direction:column;gap:3px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:14px 16px;text-decoration:none}
+.shop-row b{color:#f4f1e8;font-size:16px}
+.shop-row span{color:#cfc9b8;font-size:14px}
+.shop-row:hover{border-color:#9be9a8}
+
+/* ---------- Coursework: terminal, SQL, code ---------- */
+.terminal{background:#0d120d;border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:14px 16px;margin-top:16px;font:400 14px/1.7 var(--mono);color:#e6e1d3}
+.term-out{max-height:170px;overflow-y:auto}
+.term-out div{word-break:break-word}
+.term-prompt{color:#9be9a8}
+.term-line{display:flex;gap:8px;margin-top:6px}
+#termIn{flex:1;background:transparent;border:0;outline:0;color:#f4f1e8;font:inherit}
+.term-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.term-btns button{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:8px 13px;font:600 13px var(--mono);color:#f4f1e8}
+.term-btns button:hover{border-color:#9be9a8}
+.code{background:#0d120d;border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:16px;margin-top:14px;font:400 13.5px/1.65 var(--mono);color:#e6e1d3;overflow-x:auto;white-space:pre}
+.c-k{color:#8ab4ff}.c-f{color:#9be9a8}.c-n{color:#ffd479}.c-s{color:#c792ea}.c-c{color:#8a8371;font-style:italic}
+.topo{width:100%;height:auto;margin-top:14px}
+
+/* ---------- Academic: term toggle + hover-illuminated grades ---------- */
+.term-toggle{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.term-btn{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:10px 16px;font:600 13px var(--mono);color:#f4f1e8}
+.term-btn.active{background:#9be9a8;color:#12230f;border-color:#9be9a8}
+.term-panel{display:none}
+.term-panel.active{display:block}
+.grade-row{transition:background .25s}
+.grade-row:hover{background:rgba(155,233,168,.09)}
+.grade-row:hover .skill{color:#9be9a8;font-weight:700}
+.skill{color:#cfc9b8}
+
+/* ---------- Internship: Role Fit switcher ---------- */
+.role-switch{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.role-btn{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:10px 16px;font:600 13px var(--mono);color:#f4f1e8}
+.role-btn.active{background:#9be9a8;color:#12230f;border-color:#9be9a8}
+.role-panel{display:none;margin-top:18px}
+.role-panel.active{display:block}
+.role-panel h3{font-size:19px;margin-top:4px}
+.role-panel ul{margin:12px 0 0 20px;line-height:1.65}
+.role-panel p{margin-top:12px}
+
+/* ---------- Contact: the pegboard ---------- */
+.pegboard{background-color:#7a5c38;background-image:radial-gradient(rgba(0,0,0,.4) 2px,transparent 2.6px);background-size:26px 26px}
+.pegs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:20px}
+.peg{display:flex;flex-direction:column;gap:4px;background:#fdfbf3;color:#2a2620;border:1px solid #e3dcc9;border-radius:10px;padding:14px 16px;text-decoration:none;text-align:left;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.peg-label{font:700 10px var(--mono);letter-spacing:.1em;color:#8a6a25}
+.peg-value{font:600 14px var(--mono);color:#2a2620;word-break:break-all}
+.peg:hover{border-color:#9be9a8}
+.peg-email.copied .peg-value{color:#2e6b4f}
+
+/* ---------- Playable Resume: live snapshot ---------- */
+.snap{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:14px}
+.snap-item{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.13);border-radius:10px;padding:12px 14px;font-size:14px;color:#cfc9b8}
+.snap-item b{display:block;color:#f4f1e8;margin-bottom:5px}
+.snap-item span{line-height:1.5}
+.snap-item.got{border-color:#9be9a8;color:#f4f1e8}
+.snap-item.got b::before{content:"● ";color:#9be9a8}
+
+/* ---------- GitHub: green glass tiles ---------- */
+.gh-readout{margin-top:10px;font:600 13px var(--mono);color:#9be9a8;min-height:18px}
+.gh-cell{cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.28)}
+.gh-cell:hover{outline:2px solid #fff}
