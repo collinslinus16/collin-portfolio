@@ -17,9 +17,11 @@
 /* DataManager + AudioManager are imported directly — never the
    managers barrel: the barrel pulls in three.js, and this file loads
    on every page load including the no-WebGL fallback path, where the
-   3D engine must never load. */
+   3D engine must never load. HeadlineManager is pure logic (no
+   three.js, no DOM), so it is safe to import directly too. */
 import { dataManager } from './js/managers/data-manager.js';
 import { AudioManager } from './js/managers/audio-manager.js';
+import { HeadlineManager } from './js/managers/headline-manager.js';
 
 /* ================= data ================= */
 const DOORS = [
@@ -954,6 +956,25 @@ function init() {
   new MutationObserver(() => {
     if (document.documentElement.classList.contains('csshall')) setRoadImg();
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  /* Headline rotation (D-6.4): the CSS fallback hall's DOM headline
+     rotates through the same HeadlineManager as the 3D wall panel —
+     the role phrase in .iam .dev, the intro line in .sub. A 50 ms
+     timer catches the 700 ms scramble frames; the DOM is touched
+     only when the display strings changed. Runs only while the CSS
+     hall is showing and no room is open (the .intro hides in rooms
+     via the in-room class, so updating it there would be wasted
+     work, not a visible change). */
+  const headline = new HeadlineManager();
+  setInterval(() => {
+    const el = document.documentElement;
+    if (!el.classList.contains('csshall') || el.classList.contains('in-room')) return;
+    const d = headline.display();
+    if (!d.changed) return;
+    const dev = document.querySelector('.intro .iam .dev');
+    if (dev) dev.textContent = d.rolePhrase;
+    const sub = document.querySelector('.intro .sub');
+    if (sub) sub.textContent = d.intro;
+  }, 50);
   /* First-paint watchdog: if the 3D hall module never reports in (it
      failed to load entirely, so bail() never ran), show the flat CSS
      hall instead of leaving "Entering the hall" up forever. */
