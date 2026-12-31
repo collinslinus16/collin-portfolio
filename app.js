@@ -30,7 +30,7 @@ const DOORS = [
   { key: "ai",         title: "AI Making",                     color: "#384653" },
   { key: "coursework", title: "Coursework",                    color: "#3d5547" },
   { key: "academic",   title: "Academic",                      color: "#604733" },
-  { key: "internship", title: "Experience<br>Opportunities",  color: "#552e2f" },
+  { key: "internship", title: "Experience &<br>Opportunities",  color: "#552e2f" },
   { key: "contact",    title: "Contact",                       color: "#545045" },
   { key: "resume",     title: "Playable<br>Resume",            color: "#866049", note: true },
   { key: "github",     title: "GitHub",                        color: "#2c2c2a" },

@@ -78,7 +78,27 @@ const CAM_LOOK = new THREE.Vector3(0.4, 1.1, -4.5);
 const DESK_FOV = 44;
 /* Mobile panning camera (revised-design.md §7, interaction-requirements §4):
    one shared hall; only the camera moves. */
-const MOB_Y = 1.9, MOB_Z = 6.0, MOB_LOOK_Y = 1.35, MOB_LOOK_Z = -6.5;
+const MOB_Y = 2.3, MOB_Z = 7.0, MOB_LOOK_Y = 1.35, MOB_LOOK_Z = -6.5;
+/* Phone framing (Dec 31, item K — the laptop is the reference he
+   loves; the phone must feel like the same hall): the old mobile
+   camera sat low and close (y 1.9, z 6.0) and looked straight
+   ahead (look x = camX), so on a 390 px phone the man stood far
+   right and large (x≈349 of 390, 17% of frame height), the road
+   ran up the right edge, the leftmost plaque sat 8 px from the
+   left edge, and the headline panel ran off the right edge
+   (spanning 167..489). The fix, verified by projection maths in
+   phone-framing-sim-test.js: the camera pulls back and up (y 2.3,
+   z 7.0 — the man shrinks to ~15% of frame height and more of the
+   hall is visible) and looks AHEAD in the direction of travel
+   (MOB_LOOK_OFF 1.85 m × camDir, so the man and the road ahead
+   sit near the centre whether he walks left or right). At the
+   load position the man is at x≈233, the road curves 81/216/252/
+   267 through the middle, six doors are fully in frame with a
+   45 px left margin, and the headline spans 70..365, fully in
+   frame and centred. A phone still cannot show all ten doors at
+   once — it shows six, panning as he walks — but the same hall,
+   same doors, same words, same road, same man on the road. */
+const MOB_LOOK_OFF = 1.85;
 const MOB_FOV = 62;
 /* Coursework room FOV (fix: all four benches visible on entry). The side
    benches sit ~42° off the doorway axis, so the hall's 44° desktop FOV
@@ -134,6 +154,15 @@ const state = {
   dwellCentre: null, /* {x, z} smoothed centre of the dwell */
   dwellPointer: null, /* {x, y} screen px where the dwell started */
   lastPointer: null, /* {x, y} most recent pointer screen position */
+  /* D-6.5 arrival trigger (Dec 31): when the man has ARRIVED and is
+     STANDING STILL at a door, the door opens — no pointer, no
+     smoothed centre. The windowed dwell alone never opened a door
+     live (three doors, three input paths, zero opens on the laptop
+     and the phone, while the sims that port it all pass), so the
+     arrival is now its own trigger. */
+  _stillPos: null, /* {x, z} where the man last stood still */
+  _stillSince: 0, /* performance.now() when the stillness started */
+  _passagePending: null, /* door waiting for its leaf to open (D-6.5) */
   /* Tap-to-open (Dec 31): the deferred pointerdown. The man stands
      almost exactly on the camera-to-centre-door line, so a tap on a
      centre door (or on the floor at its base) is also a tap on the
@@ -673,16 +702,16 @@ function buildLamp(root) {
 
 /* ---------------- doors ---------------- */
 const FALLBACK_DOORS = [
-  { key: 'journey', title: '🗺️ My Journey<br>So Far', color: '#87593f' },
-  { key: '3d', title: '🎮 3D', color: '#5a3a25' },
-  { key: 'ai', title: '🤖 AI Making', color: '#384653' },
-  { key: 'coursework', title: '💻 Coursework', color: '#3d5547' },
-  { key: 'academic', title: '🎓 Academic', color: '#604733' },
-  { key: 'internship', title: '💼 Experience &<br>Opportunities', color: '#552e2f' },
-  { key: 'contact', title: '✉️ Contact', color: '#545045' },
-  { key: 'resume', title: '📄 Playable<br>Resume', color: '#866049' },
-  { key: 'github', title: '🐙 GitHub', color: '#2c2c2a' },
-  { key: 'brain', title: '🧠 My Brain', color: '#676863' },
+  { key: 'journey', title: 'My Journey<br>So Far', color: '#87593f' },
+  { key: '3d', title: '3D', color: '#5a3a25' },
+  { key: 'ai', title: 'AI Making', color: '#384653' },
+  { key: 'coursework', title: 'Coursework', color: '#3d5547' },
+  { key: 'academic', title: 'Academic', color: '#604733' },
+  { key: 'internship', title: 'Experience &<br>Opportunities', color: '#552e2f' },
+  { key: 'contact', title: 'Contact', color: '#545045' },
+  { key: 'resume', title: 'Playable<br>Resume', color: '#866049' },
+  { key: 'github', title: 'GitHub', color: '#2c2c2a' },
+  { key: 'brain', title: 'My Brain', color: '#676863' },
 ];
 /* Brown doors use the dark-oak set; the rest use the fine-grained set.
    The stain is the exact approved colour in both cases — the texture only
@@ -819,10 +848,14 @@ function buildDoors(doorScene) {
    highlight 2 px down (light catching the lower lip), and a
    near-black warm-brown fill (#241d12, ~15:1 against the wall) on
    top. Dark on TOP, light on the BOTTOM: a groove, never a ridge.
-   Contrast first: a soft light wash (radial gradient, near-white
-   at the centre fading out) clears a readable patch of wall behind
-   the text, so the words pop and read clearly at phone size. The
-   bump is a separate canvas (white text on black) used as the
+   Contrast first: the letters are near-black warm brown
+   (#171208, ~17:1 against the ivory wall), so they pop and read
+   clearly at phone size; only a FAINT wash (peak 0.35) glows
+   behind the text — the first wash was near-white (0.97) across
+   the whole panel and read on the phone as a flat white banner,
+   the tan wall above it the "half" split. Readability wins over
+   the engraved effect, and the wall must still read as a wall.
+   The bump is a separate canvas (white text on black) used as the
    bumpMap with a negative bumpScale (-0.04, deeper than the first
    -0.015) — the colour canvas cannot also be the bump map, because
    a legible dark letter is too dark to carry a deep groove. Both
@@ -842,20 +875,25 @@ function drawHeadlinePanel(d) {
   g.clearRect(0, 0, 2048, 512);
   if (bg) bg.clearRect(0, 0, 2048, 512);
   /* Contrast first (Dec 31): the letters must POP off the wall —
-     readability wins over the engraved effect. A soft light wash
-     clears a readable patch of wall behind the text (a wide, short
-     ellipse, near-white at the centre fading to transparent — a
-     gradient, not a hard plaque edge, so the wall still reads as a
-     wall), and the fill is near-black warm brown. */
+     readability wins over the engraved effect. The fill is
+     near-black warm brown (#171208, ~17:1 against the ivory wall),
+     so the words already read clearly at a glance and when the
+     camera zooms out — the wash is only a FAINT glow behind the
+     text, never a white patch. The first wash (peak 0.97, radius
+     1024, covering the whole panel) read on the phone as a flat
+     WHITE BANNER across the wall, with the tan wall above it — the
+     "half" split in his screenshot. A wash this faint lets the
+     wall's own colour show through (65% at the centre), so the
+     panel reads as wall with engraved letters, not a banner. */
   g.save();
   g.translate(1024, 256);
-  g.scale(1, 0.34);
-  const wash = g.createRadialGradient(0, 0, 0, 0, 0, 1024);
-  wash.addColorStop(0, 'rgba(255, 253, 248, 0.97)');
-  wash.addColorStop(0.7, 'rgba(255, 253, 248, 0.7)');
+  g.scale(1, 0.30);
+  const wash = g.createRadialGradient(0, 0, 0, 0, 0, 800);
+  wash.addColorStop(0, 'rgba(255, 253, 248, 0.35)');
+  wash.addColorStop(0.5, 'rgba(255, 253, 248, 0.15)');
   wash.addColorStop(1, 'rgba(255, 253, 248, 0)');
   g.fillStyle = wash;
-  g.fillRect(-1024, -1024, 2048, 2048);
+  g.fillRect(-800, -800, 1600, 1600);
   g.restore();
   g.textAlign = 'center'; g.textBaseline = 'middle';
   if (bg) { bg.textAlign = 'center'; bg.textBaseline = 'middle'; }
@@ -1121,9 +1159,9 @@ function buildRoadMarkings() {
 
 /* One-line HTML chip labels (Fix 3) — the 3D door plaques keep full names. */
 const CHIP_LABELS = {
-  journey: '🗺️ Journey', '3d': '🎮 3D', ai: '🤖 AI', coursework: '💻 Coursework',
-  academic: '🎓 Academic', internship: '💼 Experience', contact: '✉️ Contact',
-  resume: '📄 Resume', github: '🐙 GitHub', brain: '🧠 Brain',
+  journey: 'Journey', '3d': '3D', ai: 'AI', coursework: 'Coursework',
+  academic: 'Academic', internship: 'Experience', contact: 'Contact',
+  resume: 'Resume', github: 'GitHub', brain: 'Brain',
 };
 
 /* ---------------- mobile overlays: label chips + more-doors hints ---------------- */
@@ -1330,6 +1368,11 @@ function updateOverlays() {
 function followCamX() {
   return clamp(state.manPos.x - LEAD * state.camDir, CAMX_MIN, CAMX_MAX);
 }
+/* Mobile look x (Dec 31, item K): the camera looks ahead in the
+   direction of travel, not straight ahead from its own position —
+   the man (1.55 m ahead of the camera, the LEAD) and the road
+   ahead sit near the centre of the phone frame. */
+function mobLookX(x, dir) { return x + MOB_LOOK_OFF * dir; }
 /* Mobile follow (Dec 31 flicker fix): NEVER hard-set the camera in
    the tick. The old code replaced the camera position and look
    outright every frame — and the safety clamps (enforceMinDistance,
@@ -1349,17 +1392,17 @@ function followCamX() {
    never mid-drag. */
 function applyMobileCamera(snap, dt) {
   const cam = state.camera;
-  if (!state.camLook) state.camLook = new THREE.Vector3(state.camX, MOB_LOOK_Y, MOB_LOOK_Z);
+  if (!state.camLook) state.camLook = new THREE.Vector3(mobLookX(state.camX, state.camDir), MOB_LOOK_Y, MOB_LOOK_Z);
   if (snap) {
     cam.position.set(state.camX, MOB_Y, MOB_Z);
-    state.camLook.set(state.camX, MOB_LOOK_Y, MOB_LOOK_Z);
+    state.camLook.set(mobLookX(state.camX, state.camDir), MOB_LOOK_Y, MOB_LOOK_Z);
   } else {
     const im = state.managers ? state.managers.input : null;
     const k = im ? im.followEase(dt, Math.min(1, dt * 5)) : Math.min(1, dt * 5);
     cam.position.x += (state.camX - cam.position.x) * k;
     cam.position.y += (MOB_Y - cam.position.y) * k;
     cam.position.z += (MOB_Z - cam.position.z) * k;
-    state.camLook.x += (state.camX - state.camLook.x) * k;
+    state.camLook.x += (mobLookX(state.camX, state.camDir) - state.camLook.x) * k;
     state.camLook.y += (MOB_LOOK_Y - state.camLook.y) * k;
     state.camLook.z += (MOB_LOOK_Z - state.camLook.z) * k;
   }
@@ -1664,7 +1707,7 @@ function beginHallReturn(d) {
     const cx = clamp(spot.x - LEAD * state.camDir, CAMX_MIN, CAMX_MAX);
     state.camX = cx;
     animateCamera(new THREE.Vector3(cx, MOB_Y, MOB_Z),
-      new THREE.Vector3(cx, MOB_LOOK_Y, MOB_LOOK_Z), 0.9, () => {
+      new THREE.Vector3(mobLookX(cx, state.camDir), MOB_LOOK_Y, MOB_LOOK_Z), 0.9, () => {
         if (state.managers) state.managers.camera.setView('hall');
       });
   } else {
@@ -2294,7 +2337,36 @@ function checkDoors(dropped) {
     state.dwellKey = d.key; state.dwellSince = performance.now();
     state.dwellCentre = { x: state.manPos.x, z: state.manPos.z };
     state.dwellPointer = state.lastPointer ? { ...state.lastPointer } : null;
+    /* A fresh arm also (re)starts the arrival stillness clock. */
+    state._stillPos = { x: state.manPos.x, z: state.manPos.z };
+    state._stillSince = performance.now();
     return;
+  }
+  /* D-6.5 ARRIVAL TRIGGER: the windowed dwell below never opened a
+     door live — keyboard walk, mouse click and mouse drag all failed
+     on three doors on the laptop, and tap/hold/drag failed on the
+     phone, while every sim that ports this function passes. The
+     dwell depends on a smoothed centre and a still pointer, both of
+     which a live camera follow, a held pointer and a lerp arrival
+     can keep resetting. The arrival trigger depends on neither: when
+     the man has ARRIVED and is STANDING STILL at a door — not
+     walking, not dragging — for 300 ms, the door opens. A sweep
+     never stops at a door, so it still cannot open one; a walk, tap,
+     click or drag that ends at a door always can. The windowed dwell
+     below still covers a drag that dwells without fully stopping. */
+  if (!state.walking && !state.manDragging && !state.floorDrag) {
+    const sp = state._stillPos;
+    if (!sp || Math.hypot(state.manPos.x - sp.x, state.manPos.z - sp.z) > 0.02) {
+      state._stillPos = { x: state.manPos.x, z: state.manPos.z };
+      state._stillSince = performance.now();
+    } else if (performance.now() - state._stillSince > 300) {
+      state.dwellKey = null; state.dwellCentre = null; state.dwellPointer = null;
+      state._stillPos = null; state._stillSince = 0;
+      openDoor(d);
+      return;
+    }
+  } else {
+    state._stillPos = null; state._stillSince = 0;
   }
   /* Windowed dwell (D-6.1 rework, loosened Dec 31 tap-to-open): the
      man must stay within 0.12 m of a smoothed centre (alpha
@@ -2393,8 +2465,17 @@ function openDoor(d) {
   });
   /* The camera flies to the door; the MAN walks through it. The
      entry completes when he is past the wall plane (beginPassage /
-     completePassage below) — not when the camera arrives. */
-  animateCamera(inFront, doorCentre, 0.9, () => beginPassage(d));
+     completePassage below) — not when the camera arrives. D-6.5:
+     the leaf must be open before the passage starts. The leaf swing
+     (0.7 s) normally finishes before the camera flight (0.9 s), but
+     under reduced motion both are instant and the tick advances the
+     camera first — so the flight can arrive before the leaf is
+     marked open, and beginPassage would abort the entry. Defer
+     until the leaf is open instead of aborting; the tick retries. */
+  animateCamera(inFront, doorCentre, 0.9, () => {
+    if (state.managers && state.managers.doors.isOpen) beginPassage(d);
+    else state._passagePending = d;
+  });
 }
 
 /* Doorway passage, live, with collision ON (Phase 3 — closes the
@@ -2506,6 +2587,7 @@ function cancelOpening(reason) {
   if (dc && (dc.state === 'opening' || dc.state === 'open')) dc.beginClose();
   state.leafAnim = null; /* drop the swing silently: its onDone is
     bookkeeping for a transition that no longer happens */
+  state._passagePending = null; /* D-6.5: no deferred entry either */
   if (d) animateLeaf(d.pivot, 0, 0.5, () => { if (dc) dc.markClosed(); });
   state.opening = null;
   unlockCheck();
@@ -2522,6 +2604,7 @@ function abortPassage(reason) {
   const d = state.doors.find((x) => x.key === t.key);
   state.transit = null;
   state.opening = null;
+  state._passagePending = null; /* D-6.5: no deferred entry either */
   const dc = state.managers ? state.managers.doors : null;
   if (dc) dc.forceReset();
   state.leafAnim = null;
@@ -2614,7 +2697,7 @@ function returnToHall(d, fromWorld) {
     const cx = clamp(spot.x - LEAD * state.camDir, CAMX_MIN, CAMX_MAX);
     state.camX = cx;
     animateCamera(new THREE.Vector3(cx, MOB_Y, MOB_Z),
-      new THREE.Vector3(cx, MOB_LOOK_Y, MOB_LOOK_Z), 0.9, () => {
+      new THREE.Vector3(mobLookX(cx, state.camDir), MOB_LOOK_Y, MOB_LOOK_Z), 0.9, () => {
         if (state.managers) state.managers.camera.setView('hall');
       });
   } else {
@@ -2663,6 +2746,15 @@ function tick(dtOverride) {
     const e = easeInOut(Math.min(l.t, 1));
     l.pivot.rotation.y = lerp(l.from, l.to, e);
     if (l.t >= 1) { const cb = l.onDone; state.leafAnim = null; if (cb) cb(); }
+  }
+  /* D-6.5: a deferred passage (the camera flight arrived before the
+     leaf was marked open) retries once the leaf is open — the entry
+     is never aborted for an ordering race. Cleared by cancelOpening
+     / abortPassage if the man walks away. */
+  if (state._passagePending && state.managers && state.managers.doors.isOpen) {
+    const d = state._passagePending;
+    state._passagePending = null;
+    beginPassage(d);
   }
 
   /* The man follows his drag target; limbs swing with travel, settle to the
