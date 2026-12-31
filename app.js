@@ -8,28 +8,28 @@
 
 /* ================= data ================= */
 const DOORS = [
-  { key: "journey",    title: "My Journey<br>So Far",   short: "Journey",  color: "#8a5a33" },
-  { key: "3d",         title: "3D",                      short: "3D",       color: "#5d3a22" },
-  { key: "ai",         title: "AI Making",               short: "AI",       color: "#2f5d8a" },
-  { key: "coursework", title: "Coursework",              short: "Courses",  color: "#2e6b4f" },
-  { key: "academic",   title: "Academic",                short: "Grades",   color: "#7a4a28" },
-  { key: "internship", title: "Internship",              short: "Intern",   color: "#7a2436" },
-  { key: "contact",    title: "Contact",                 short: "Contact",  color: "#5b6b7a" },
-  { key: "resume",     title: "Playable<br>Resume",      short: "Resume",   color: "#b98a56", note: true },
-  { key: "github",     title: "GitHub",                  short: "GitHub",   color: "#22242a" },
-  { key: "brain",      title: "My Brain",                short: "Brain",    color: "#8a8d90" },
+  { key: "journey",    title: "My Journey<br>So Far",         color: "#87593f" },
+  { key: "3d",         title: "3D",                            color: "#5a3a25" },
+  { key: "ai",         title: "AI Making",                     color: "#384653" },
+  { key: "coursework", title: "Coursework",                    color: "#3d5547" },
+  { key: "academic",   title: "Academic",                      color: "#604733" },
+  { key: "internship", title: "Experience<br>Opportunities",  color: "#552e2f" },
+  { key: "contact",    title: "Contact",                       color: "#545045" },
+  { key: "resume",     title: "Playable<br>Resume",            color: "#866049", note: true },
+  { key: "github",     title: "GitHub",                        color: "#2c2c2a" },
+  { key: "brain",      title: "My Brain",                      color: "#676863" },
 ];
 
-const ROLES = [
-  { word: "Collin",                  color: "#7dd3a8" },
-  { word: "a developer",             color: "#8ab4ff" },
-  { word: "a tech Creator",          color: "#c792ea" },
-  { word: "an IT technician",        color: "#6fd3e7" },
-  { word: "a cloud technician",      color: "#ffd479" },
-  { word: "a cybersecurity analyst", color: "#ff9d9d" },
-  { word: "an IT support specialist",color: "#9be9a8" },
-  { word: "a data analyst",          color: "#e8a91c" },
-];
+/* Exposed for the 3D hall (hall3d.js): door data + room open/close.
+   The 3D hall calls these; the CSS hall keeps working exactly as before. */
+window.PORTFOLIO = {
+  DOORS,
+  openRoom,
+  closeRoom,
+  isRoomOpen: () => currentRoom !== null,
+  currentRoomKey: () => currentRoom,
+  markVisited,
+};
 
 /* Real content lives in data/*.json (grades, journey stations, GitHub snapshot).
    Static site, no backend: the JSON is fetched at boot and rendered into the rooms.
@@ -99,7 +99,7 @@ function buildDoors() {
     plaque.setAttribute("aria-label", d.title.replace(/<br>/g, " "));
     plaque.innerHTML = d.title;
     arcEl.appendChild(plaque);
-    const rec = { key: d.key, short: d.short, title: d.title, el, plaque, cx: 0, bottom: 0, w: 0, h: 0 };
+    const rec = { key: d.key, title: d.title, el, plaque, cx: 0, bottom: 0, w: 0, h: 0 };
     doors.push(rec);
     doorByKey[d.key] = rec;
   });
@@ -133,15 +133,13 @@ function layout() {
     d.el.style.top = (bottom - h) + "px";
     d.el.style.transform = "rotate(" + rot.toFixed(2) + "deg)";
     /* plaque: clearly above its own door, space around it, never overlapping.
-       On phones the full titles cannot fit side by side (38px between doors),
-       so the plaque shows a short one-word label; the full title is the
-       tooltip and the room's own heading. Two staggered rows, 30px apart —
-       taller than any one-line label — so neighbours never touch. */
+       Full approved names on the CSS fallback too — no abbreviated labels.
+       Two staggered rows on phones, 75px apart, so neighbours never touch. */
     const p = d.plaque;
     const pSize = narrow ? clamp(w * 0.32, 7.5, 8) : clamp(w * 0.32, 8.5, 12);
     p.style.fontSize = pSize + "px";
     p.style.maxWidth = (narrow ? 64 : 118) + "px";
-    p.innerHTML = narrow ? d.short : d.title;
+    p.innerHTML = d.title;
     /* Two staggered rows on phones. Step 75px clears both the one-line label
        height (~20px, ~27px rotated) AND the arc's own rise between neighbours
        (up to ~43px), so adjacent plaques never touch. */
@@ -246,13 +244,18 @@ function swingDoor(doorEl, open) {
   }
 }
 
+let openTimer = null;
 function openRoom(key) {
   const d = doorByKey[key];
   const room = document.querySelector('.room[data-room="' + key + '"]');
   if (!room) return;
   currentRoom = key;
   swingDoor(d.el, true);
-  setTimeout(() => {
+  openTimer = setTimeout(() => {
+    openTimer = null;
+    /* The room may already have been closed again (fast Back): do not
+       re-show it after closeRoom ran. */
+    if (currentRoom !== key) return;
     room.classList.add("open");
     /* Web Animations API: the step-through itself — the room body glides in
        after the door swings open. */
@@ -268,7 +271,7 @@ function openRoom(key) {
     if (key === "ai") initAI();
     if (key === "coursework") initCoursework();
     if (key === "academic") initAcademic();
-    if (key === "internship") initInternship();
+    if (key === "internship") initExperience();
     if (key === "contact") initContact();
     if (key === "brain") brainEnter();
     if (key === "github") buildGraph();
@@ -278,6 +281,9 @@ function openRoom(key) {
 
 function closeRoom() {
   if (!currentRoom) return;
+  /* Cancel a still-pending openRoom timeout, or it would add .open back
+     620 ms later and leave the room displayed with no current room. */
+  if (openTimer) { clearTimeout(openTimer); openTimer = null; }
   const key = currentRoom;
   const d = doorByKey[key];
   const room = document.querySelector('.room[data-room="' + key + '"]');
@@ -379,25 +385,6 @@ chain.addEventListener("pointerup", chainUp);
 chain.addEventListener("pointercancel", chainUp);
 $(".glass", bulb).addEventListener("click", toggleLight);
 $(".socket", bulb).addEventListener("click", toggleLight);
-
-/* ================= typed roles, like code ================= */
-const roleWord = $("#roleWord");
-let roleIdx = 0, charIdx = 0, deleting = false;
-function typeLoop() {
-  const role = ROLES[roleIdx];
-  roleWord.textContent = role.word.slice(0, charIdx);
-  roleWord.style.color = role.color;
-  let delay = deleting ? 16 : 58;
-  if (!deleting && charIdx === role.word.length) { delay = 1500; deleting = true; }
-  else if (deleting && charIdx === 0) {
-    deleting = false;
-    roleIdx = (roleIdx + 1) % ROLES.length;
-    delay = 350;
-  } else {
-    charIdx += deleting ? -1 : 1;
-  }
-  setTimeout(typeLoop, delay);
-}
 
 /* ================= GitHub room: real contribution graph ================= */
 let graphBuilt = false;
@@ -675,7 +662,12 @@ function showStation(i) {
   if (!j) return;
   const s = j.stations[i];
   const art = $("#journeyArtifact");
-  if (art) art.innerHTML = "<b>" + s.artifact.title + "</b><span>" + s.artifact.text + "</span>";
+  /* R8 (Dec 31 spec): the "14 applications" figure stays in data/journey.json
+     as internal data only and must not be rendered — no private application
+     history, companies or counts on display. The Summer 2027 station keeps
+     its title; its count/company text is withheld from the display. */
+  const text = s.name === "Summer 2027" ? "" : s.artifact.text;
+  if (art) art.innerHTML = "<b>" + s.artifact.title + "</b><span>" + text + "</span>";
   $$(".t-station").forEach((el, k) => el.classList.toggle("active", k === i));
   const fill = $("#tFill");
   if (fill) fill.style.width = (j.stations.length > 1 ? (i / (j.stations.length - 1)) * 100 : 100) + "%";
@@ -804,11 +796,11 @@ function initAcademic() {
   }));
 }
 
-/* ================= Internship: Role Fit switcher ================= */
-let internshipInit = false;
-function initInternship() {
-  if (internshipInit) return;
-  internshipInit = true;
+/* ================= Experience & Opportunities: Role Fit switcher ================= */
+let experienceInit = false;
+function initExperience() {
+  if (experienceInit) return;
+  experienceInit = true;
   $$(".role-btn").forEach((b) => b.addEventListener("click", () => {
     $$(".role-btn").forEach((x) => x.classList.toggle("active", x === b));
     $$(".role-panel").forEach((p) => p.classList.toggle("active", p.dataset.role === b.dataset.role));
@@ -907,7 +899,6 @@ function init() {
   man.x = stageW * 0.3;
   man.y = stageH * 0.88;
   positionWalker();
-  typeLoop();
   const playBtn = $("#brainPlay");
   if (playBtn) playBtn.addEventListener("click", () => {
     const a = $("#brainAudio");

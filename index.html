@@ -11,10 +11,21 @@
 <title>Collin Linus Bachwa — Developer</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317150f'/%3E%3Ctext x='16' y='22' font-size='18' font-family='monospace' fill='%239be9a8' text-anchor='middle'%3EC%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Condensed:wght@700&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script type="importmap">
+{"imports": {
+  "three": "./vendor/three.module.js",
+  "three/addons/": "./vendor/addons/"
+}}
+</script>
 </head>
 <body>
 <div id="stage">
+  <!-- Real 3D hall (Three.js). If it cannot load, the CSS hall below stays. -->
+  <div id="gl" aria-hidden="true"></div>
   <div class="wall"></div>
 
   <!-- curved asphalt road, bottom-left toward the doors -->
@@ -48,11 +59,22 @@
   </div>
 
   <header class="intro">
+    <p class="name">COLLIN LINUS BACHWA</p>
+    <p class="subline">Computer Systems Technician • Toronto • Class of '28 • GPA 3.76</p>
     <p class="kicker">hey, welcome in —</p>
-    <h1 class="iam">I&rsquo;m Collin,</h1>
-    <p class="typed"><span class="tok-k">const</span> role = &ldquo;<span class="tok-role" id="roleWord">a developer</span>&rdquo;;<span class="caret"></span></p>
-    <p class="sub"><b>Computer Systems Technician student.</b> Drag the little stick man to a door — he opens it himself.</p>
+    <h1 class="iam">I&rsquo;m Collin,<br><span class="dev">a developer.</span></h1>
+    <p class="sub">Computer Systems Technician student in Toronto. Explore my work through the ten doors ahead — drag the little stick man to a door.</p>
+    <p class="mobile-drag">Drag the stick man to a door.</p>
   </header>
+
+  <!-- mobile hall overlays (3D hall only): HTML door label chips, projected
+       over each visible door's plaque, plus more-doors hints at the edges -->
+  <div id="doorChips" aria-hidden="true"></div>
+  <div id="moreHints">
+    <button id="hintLeft" type="button" hidden></button>
+    <button id="hintRight" type="button" hidden></button>
+  </div>
+  <div id="pullHint" hidden>PULL</div>
 
   <!-- hanging bulb: real string, real pull, tilts with the phone -->
   <div id="bulb" aria-label="Pull the chain to switch the light">
@@ -77,6 +99,14 @@
   </div>
 
   <div id="darkness" aria-hidden="true"></div>
+</div>
+
+<!-- The live drivable 3D world, entered through the 3D door. The iframe loads
+     only when the door is first opened. -->
+<div id="world3d" aria-hidden="true">
+  <iframe id="world3dFrame" title="The drivable 3D world" allow="autoplay; fullscreen" sandbox="allow-scripts allow-same-origin allow-forms allow-pointer-lock"></iframe>
+  <button id="world3dBack">&larr; cd .. &middot; Back to the Hall</button>
+  <p id="world3dNote" hidden>The 3D world did not load. <a href="3d/" target="_blank" rel="noopener">Open it directly &nearr;</a></p>
 </div>
 
 <audio id="brainAudio" loop preload="metadata" src="https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/e5/0b/bf/e50bbf6c-3397-16be-2bf1-07f569b93b8d/mzaf_10822354127862059446.plus.aac.p.m4a"></audio>
@@ -302,7 +332,6 @@ ORDER BY grade;</pre>
           <div class="beat"><span class="dot"></span><div><b>Winter 2027 — now</b><span>Six courses in progress, Jan–Apr 2027.</span></div></div>
           <div class="beat"><span class="dot"></span><div><b>Year 2 — Fall 2027 to Winter 2028</b><span>Second year of Computer Systems Technician.</span></div></div>
           <div class="beat"><span class="dot"></span><div><b>Finish — April 2028</b><span>Graduate, Class of 2028.</span></div></div>
-          <div class="beat"><span class="dot"></span><div><b>Then — work, then permanent residence</b><span>Work first, get permanent residence, then further study at domestic rates.</span></div></div>
         </div>
       </div>
     </div>
@@ -311,7 +340,7 @@ ORDER BY grade;</pre>
   <button class="cdback">&larr; cd .. &middot; Back to the Hall</button>
 </section>
 
-<!-- ================= 6 · Internship — Role Fit switcher (first live prototype) ================= -->
+<!-- ================= 6 · Experience & Opportunities — Role Fit switcher (first live prototype) ================= -->
 <section class="room" data-room="internship">
   <div class="room-bg" style="background:linear-gradient(160deg,#f2ede0,#e9e2cf 60%,#ddd3b8)"></div>
   <div class="room-frame"></div>
@@ -319,7 +348,7 @@ ORDER BY grade;</pre>
   <div class="room-body">
     <div class="room-card" style="background:rgba(24,22,16,.86)">
       <h2><span class="path">~/internship</span>Summer 2027 — Build a Role Fit</h2>
-      <p>14 applications submitted — RBC, Manulife, Deloitte, MaRS. Pick the role you&rsquo;re hiring for and I&rsquo;ll show you exactly how I fit.</p>
+      <p>Summer 2027 · full-time · Toronto. Pick the role you&rsquo;re hiring for and I&rsquo;ll show you exactly how I fit.</p>
       <div class="role-switch" role="tablist" aria-label="Role">
         <button class="role-btn active" data-role="support">IT Support</button>
         <button class="role-btn" data-role="cloud">Cloud &amp; Systems</button>
@@ -367,7 +396,7 @@ ORDER BY grade;</pre>
       <p style="margin-top:18px"><b>Availability:</b> May–Aug 2027 · full-time · Toronto</p>
       <a class="btn" href="mailto:collinslinus16@gmail.com">Email me</a>
       <a class="btn ghost" href="resume.pdf" target="_blank" rel="noopener">Resume (PDF)</a>
-      <a class="btn ghost" href="mailto:collinslinus16@gmail.com?subject=Interview%20%E2%80%94%20Summer%202027%20Internship&amp;body=Hi%20Collin%2C%0A%0AI%27d%20like%20to%20book%20a%20time%20to%20talk%20about%20the%20Summer%202027%20internship.%0A%0AThanks%2C">Book a time</a>
+      <a class="btn ghost" href="mailto:collinslinus16@gmail.com?subject=Interview%20%E2%80%94%20Summer%202027&amp;body=Hi%20Collin%2C%0A%0AI%27d%20like%20to%20book%20a%20time%20to%20talk%20about%20the%20Summer%202027%20internship.%0A%0AThanks%2C">Book a time</a>
     </div>
   </div>
   <div class="room-man"></div>
@@ -481,5 +510,6 @@ ORDER BY grade;</pre>
 </section>
 
 <script src="app.js"></script>
+<script type="module" src="hall3d.js"></script>
 </body>
 </html>

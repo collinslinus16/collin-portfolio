@@ -1,0 +1,1260 @@
+/* hall3d.js — the real Three.js hall for Collin Linus Bachwa's portfolio.
+   Loads Blender-built GLB assets (door, lamp, hallway, road, stickman) plus
+   real CC0 PBR textures (Poly Haven) and an HDRI environment, and renders the
+   front scene from the reference picture as a live 3D environment.
+   Guarded: if WebGL, the CDN, or any asset fails, this module bails out and
+   the CSS hall underneath stays fully functional. No page break, ever.
+   All asset paths are repository-relative (./assets/...) so the site works
+   both locally and at https://collinslinus16.github.io/collin-portfolio/ .
+   No service worker, no PWA, no backend. Plain static hosting.
+   Phase 1 build (Dec 31, 2026) — approved hall per revised-design.md:
+   desktop camera FOV 44, panning mobile camera, stain-dominant materials,
+   door-template repair (leaf 2.05 m, centred), lazy HDRI, HTML label chips
+   and more-doors hints on portrait. */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const $ = (s) => document.querySelector(s);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+
+/* Repository-relative asset paths. */
+const A = {
+  door: 'assets/models/doors/door-master.glb',
+  lamp: 'assets/models/environment/lamp.glb',
+  hallway: 'assets/models/environment/hallway.glb',
+  road: 'assets/models/environment/curved-road.glb',
+  stickman: 'assets/models/characters/stickman.glb',
+  hdri: 'assets/textures/environment/brown_photostudio_01_1k.hdr',
+};
+const TEX = {
+  darkWood: 'assets/textures/wood/dark_wood_',
+  fineWood: 'assets/textures/wood/fine_grained_wood_',
+  asphalt: 'assets/textures/asphalt/asphalt_01_',
+  concrete: 'assets/textures/concrete/concrete_',
+  plaster: 'assets/textures/plaster/plastered_wall_',
+};
+
+/* Ten doors, left to right, on a concave arc of radius 10. Angles in radians
+   (0 = the centre door, straight ahead). */
+const WALL_R = 10;
+const DOOR_ANGLES = [-0.65, -0.5056, -0.3611, -0.2167, -0.0722,
+                      0.0722, 0.2167, 0.3611, 0.5056, 0.65];
+/* Desktop camera (revised-design.md §7): FOV 44, look y 1.1. */
+const CAM_HOME = new THREE.Vector3(-0.6, 2.7, 6.4);
+const CAM_LOOK = new THREE.Vector3(0.4, 1.1, -4.5);
+const DESK_FOV = 44;
+/* Mobile panning camera (revised-design.md §7, interaction-requirements §4):
+   one shared hall; only the camera moves. */
+const MOB_Y = 1.9, MOB_Z = 6.0, MOB_LOOK_Y = 1.35, MOB_LOOK_Z = -6.5;
+const MOB_FOV = 62;
+const CAMX_MIN = -2.85, CAMX_MAX = 2.85, LEAD = 1.55;
+/* How far toward the wall the stickman may walk (manTarget z clamp).
+   The centre doors' approach points sit at z ≈ −8.97 (door centre z ≈ −9.97
+   less 1.0 m); the clamp must clear them, or the man stops outside the
+   1.2 m door trigger and the four centre doors can never open. −9.2 still
+   leaves him ~0.77 m clear of the door leaves. */
+const MAN_Z_MIN = -9.2;
+/* Bulb centre (revised-design.md §6) and its pull-chain hit point
+   (interaction-requirements §3). The lamp GLB's pivot sits at the ceiling
+   anchor; the bulb centre is 2.27 m below it, so the root sits at y 6.27. */
+const BULB_POS = new THREE.Vector3(2.7, 4.0, -0.5);
+const LAMP_ROOT = new THREE.Vector3(2.7, 6.27, -0.5);
+const CHAIN_HIT = new THREE.Vector3(2.775, 3.5, -0.5);
+/* Door-template repair (kit.import_door): the GLB's leaf assembly is offset
+   +0.53 m from the frame centre and the leaf is 2.30 m tall. Repair once on
+   the template, then deep-copy the repaired template x10. */
+const LEAF_SHIFT_X = -0.53;
+const DOOR_SCALE = 2.05 / 2.30;
+
+/* Road centreline (Three.js x,z), same points the Blender road was built from. */
+const ROAD_CTRL = [[-4.0, 5.5], [-3.0, 2.0], [-1.5, -1.0], [-0.3, -4.5], [0.8, -8.0]];
+
+const state = {
+  ready: false, renderer: null, scene: null, camera: null, clock: null,
+  doors: [], /* {key, group, pivot, angle, pos, plaquePos} */
+  man: null, manParts: {}, manBase: {}, manPos: new THREE.Vector3(-1.3, 0, -1.0),
+  manTarget: new THREE.Vector3(-1.3, 0, -1.0),
+  manDragging: false, walkPhase: 0, walkSpeed: 0,
+  lampPivot: null, lampLight: null, filament: null, chainMeshes: [],
+  chainBaseY: [], chainDrag: null, lightsOn: true,
+  tiltTarget: new THREE.Vector2(0, 0), tiltCur: new THREE.Vector2(0, 0),
+  opening: null, /* {key, stage, t} door currently opening */
+  lockedKey: null, lockedPos: new THREE.Vector3(),
+  dwellKey: null, dwellSince: 0,
+  worldOpen: false, worldLoaded: false,
+  camAnim: null, /* {fromPos,toPos,fromLook,toLook,t,dur,onDone} */
+  leafAnim: null, /* {pivot,from,to,t,dur,onDone} */
+  roomPoll: null, lastRoomKey: null,
+  isPortrait: false,
+  camX: CAMX_MIN, camDir: 1, panTarget: null, panHold: false,
+  edgePan: 0, lastPointer: null, suppressDoorKey: null, walking: false,
+  chips: [], /* {key, el} */
+  chipOverlap: false, plaqueFontSizes: {},
+  hdriLoaded: false,
+};
+
+function bail(msg, err) {
+  console.warn('[hall3d] falling back to CSS hall:', msg, err || '');
+  if (state.renderer) {
+    try { state.renderer.dispose(); } catch (e) {}
+    const gl = $('#gl');
+    if (gl) gl.innerHTML = '';
+  }
+  document.documentElement.classList.remove('hall3d');
+}
+
+/* ---------------- texture helpers ---------------- */
+const texLoader = new THREE.TextureLoader();
+function loadTex(url, srgb) {
+  return texLoader.loadAsync(url).then((t) => {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  });
+}
+async function pbrSet(prefix, diffName) {
+  const [map, nor, rough, ao] = await Promise.all([
+    loadTex(prefix + diffName + '_1k.jpg', true),
+    loadTex(prefix + 'nor_gl_1k.jpg', false),
+    loadTex(prefix + 'rough_1k.jpg', false),
+    loadTex(prefix + 'ao_1k.jpg', false),
+  ]);
+  return { map, normalMap: nor, roughnessMap: rough, aoMap: ao };
+}
+/* Stain-dominant colour map (render-notes.md §11a / kit surface_mat): the
+   approved stain carries the hue; the wood/plaster/asphalt texture only
+   modulates it. The derived map is the texture's luminance remapped to
+   (1 - weight) .. 1, so the texture contributes ~weight of luminance
+   variation and supplies normal/roughness grain. A straight map multiply
+   can never reproduce slate blue / grey stains (they render brown-black). */
+const _modCache = new Map();
+function modMap(srcTex, weight) {
+  const key = srcTex.uuid + ':' + weight;
+  if (_modCache.has(key)) return _modCache.get(key);
+  const img = srcTex.image;
+  const c = document.createElement('canvas');
+  c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d');
+  g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height);
+  const px = d.data;
+  for (let i = 0; i < px.length; i += 4) {
+    const lum = (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255;
+    const v = Math.round((1 - weight + weight * lum) * 255);
+    px[i] = v; px[i + 1] = v; px[i + 2] = v;
+  }
+  g.putImageData(d, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  _modCache.set(key, t);
+  return t;
+}
+function cloneTex(t, opts) {
+  if (!t) return null;
+  const c = t.clone();
+  c.needsUpdate = true;
+  if (opts) {
+    if (opts.repeat) c.repeat.set(opts.repeat[0], opts.repeat[1]);
+    if (opts.rotate) { c.center.set(0.5, 0.5); c.rotation = opts.rotate; }
+  }
+  return c;
+}
+/* Stain-dominant PBR: colour = the approved stain exactly; map = the
+   luminance-modulation map; normal/roughness/ao cloned per material so
+   repeat/rotation are per-material, not shared. */
+function applyPBR(mat, set, opts) {
+  if (!mat) return;
+  const weight = (opts && opts.weight !== undefined) ? opts.weight : 0.3;
+  mat.map = cloneTex(modMap(set.map, weight), opts);
+  mat.normalMap = cloneTex(set.normalMap, opts);
+  mat.roughnessMap = cloneTex(set.roughnessMap, opts);
+  mat.aoMap = cloneTex(set.aoMap, opts);
+  if (opts) {
+    if (opts.color !== undefined) mat.color.set(opts.color);
+    if (opts.roughness !== undefined) mat.roughness = opts.roughness;
+    if (opts.metalness !== undefined) mat.metalness = opts.metalness;
+  }
+  mat.needsUpdate = true;
+}
+
+/* ---------------- scene setup ---------------- */
+async function init() {
+  const glEl = $('#gl');
+  if (!glEl) return;
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  } catch (e) { bail('no WebGL', e); return; }
+  state.renderer = renderer;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(glEl.clientWidth || window.innerWidth, glEl.clientHeight || window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  glEl.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xf7f4ee);
+  scene.fog = new THREE.Fog(0xf7f4ee, 24, 40);
+  state.scene = scene;
+
+  const camera = new THREE.PerspectiveCamera(DESK_FOV, 1, 0.1, 120);
+  state.camera = camera;
+  state.clock = new THREE.Clock();
+
+  /* Lighting: warm key sun through an unseen window, soft fill, the bulb,
+     and a frontal fill facing the wall/doors (vertical leaves get almost
+     no key light without it). */
+  const sun = new THREE.DirectionalLight(0xfff1dd, 3.2);
+  sun.position.set(4, 7, 6);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -14; sun.shadow.camera.right = 14;
+  sun.shadow.camera.top = 14; sun.shadow.camera.bottom = -14;
+  sun.shadow.camera.near = 1; sun.shadow.camera.far = 30;
+  sun.shadow.bias = -0.0004;
+  scene.add(sun);
+  const hemi = new THREE.HemisphereLight(0xfff8ec, 0xcfc8b8, 1.15);
+  scene.add(hemi);
+  const fill = new THREE.DirectionalLight(0xe8f0ff, 0.35);
+  fill.position.set(-6, 4, 8);
+  scene.add(fill);
+  const faceFill = new THREE.DirectionalLight(0xfff6e8, 0.9);
+  faceFill.position.set(0, 2.5, 9);
+  faceFill.target.position.set(0, 1.5, -8);
+  scene.add(faceFill);
+  scene.add(faceFill.target);
+  const bulbLight = new THREE.PointLight(0xffc98a, 20, 11, 2);
+  bulbLight.position.copy(BULB_POS);
+  bulbLight.castShadow = true;
+  bulbLight.shadow.mapSize.set(1024, 1024);
+  bulbLight.shadow.bias = -0.002;
+  scene.add(bulbLight);
+  state.lampLight = bulbLight;
+  state.hemi = hemi;
+
+  /* Environment: RoomEnvironment first so the first frame renders at once;
+     the HDRI loads lazily in the background and swaps in when ready. The
+     HDRI is NOT permanently replaced — the warm look depends on it. */
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  loadHDRI(pmrem); /* disposes pmrem itself once the HDRI is in (or failed) */
+
+  /* PBR texture sets (Poly Haven, CC0). */
+  const [darkWood, fineWood, asphalt, concrete, plaster] = await Promise.all([
+    pbrSet(TEX.darkWood, 'diff'),
+    pbrSet(TEX.fineWood, 'col'),
+    pbrSet(TEX.asphalt, 'diff'),
+    pbrSet(TEX.concrete, 'diff'),
+    pbrSet(TEX.plaster, 'diff'),
+  ]);
+  state.texSets = { darkWood, fineWood, asphalt, concrete, plaster };
+
+  /* Load the Blender GLBs. */
+  const loader = new GLTFLoader();
+  const [doorG, lampG, hallG, roadG, manG] = await Promise.all([
+    loader.loadAsync(A.door), loader.loadAsync(A.lamp),
+    loader.loadAsync(A.hallway), loader.loadAsync(A.road),
+    loader.loadAsync(A.stickman),
+  ]);
+
+  buildHallway(hallG.scene);
+  buildRoad(roadG.scene);
+  buildLamp(lampG.scene);
+  buildDoors(doorG.scene);
+  buildMan(manG.scene);
+  buildRoadMarkings();
+  buildOverlays();
+  layoutCamera(true);
+  bindInteraction();
+  startRoomPoll();
+
+  window.addEventListener('resize', () => layoutCamera(false));
+  window.addEventListener('orientationchange', () => setTimeout(() => layoutCamera(false), 250));
+
+  state.ready = true;
+  document.documentElement.classList.add('hall3d');
+  renderer.setAnimationLoop(tick);
+  window.__hall3d = state;
+  /* Test helper: project a world point to page pixels. */
+  state.screenPos = (x, y, z) => {
+    const v = new THREE.Vector3(x, y, z).project(state.camera);
+    const r = renderer.domElement.getBoundingClientRect();
+    return {
+      x: (v.x * 0.5 + 0.5) * r.width + r.left,
+      y: (-v.y * 0.5 + 0.5) * r.height + r.top,
+      behind: v.z > 1,
+    };
+  };
+  /* Test hook: advance the animation loop manually by a fixed amount.
+     Used by automated tests in headless Chrome, where rAF does not run
+     continuously. Rendering is skipped while advancing (the state updates
+     are pure JS); the next real frame draws the result. Does not change
+     runtime behaviour. */
+  state.advance = (seconds) => {
+    const step = 1 / 60;
+    const n = Math.ceil(seconds / step);
+    state.noRender = true;
+    for (let i = 0; i < n; i++) tick(step);
+    state.noRender = false;
+  };
+  /* Test hook: stage a mobile pan view (home / centre / right) for
+     screenshots, mirroring the approved renders' staging. Suspends the
+     camera follow while held; any real drag clears the hold. */
+  state.setPanView = (camX, sx, sz, dir) => {
+    state.panHold = true;
+    state.camX = clamp(camX, CAMX_MIN, CAMX_MAX);
+    state.panTarget = null;
+    if (dir) state.camDir = dir;
+    state.manPos.set(sx, 0, sz);
+    state.manTarget.set(sx, 0, sz);
+    state.man.rotation.y = -1.1;
+    layoutCamera(false);
+  };
+  state.clearPanHold = () => { state.panHold = false; };
+  console.info('[hall3d] ready — 10 doors, road, lamp, stickman');
+}
+
+/* Lazy HDRI: load after the first frame; swap in when ready. */
+async function loadHDRI(pmrem) {
+  try {
+    const hdr = await new RGBELoader().loadAsync(A.hdri);
+    if (!state.scene) return;
+    state.scene.environment = pmrem.fromEquirectangular(hdr).texture;
+    hdr.dispose();
+    state.hdriLoaded = true;
+    console.info('[hall3d] HDRI loaded (lazy)');
+  } catch (e) {
+    console.warn('[hall3d] HDRI failed, staying on RoomEnvironment', e);
+  } finally {
+    pmrem.dispose();
+  }
+}
+
+function shadowify(root) {
+  root.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true;
+      o.receiveShadow = true;
+    }
+  });
+}
+
+/* ---------------- hallway / road / lamp ---------------- */
+function buildHallway(root) {
+  const { plaster } = state.texSets;
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    if (o.name === 'Wall') {
+      applyPBR(o.material, plaster, { color: 0xf5f1e8, weight: 0.2, repeat: [5, 2.5], roughness: 0.95 });
+      o.material.side = THREE.DoubleSide;
+    } else if (o.name === 'Floor') {
+      /* Warm cream interior floor, not a dirty concrete yard. */
+      applyPBR(o.material, plaster, { color: 0xf6f1e6, weight: 0.2, repeat: [6, 6], roughness: 0.9 });
+    } else if (o.name === 'Ceiling') {
+      o.material = new THREE.MeshStandardMaterial({ color: 0xf8f5ef, roughness: 0.95 });
+    }
+  });
+  shadowify(root);
+  state.scene.add(root);
+  /* Return walls: the hallway GLB's wall spans only x = ±7.51. Extend the
+     arc tangentially from there so no void shows at the frame edges
+     (revised-design.md §4; same construction as the Blender renders). */
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0xf5f1e8, roughness: 0.95 });
+  applyPBR(wallMat, plaster, { color: 0xf5f1e8, weight: 0.2, repeat: [4, 2], roughness: 0.95 });
+  wallMat.side = THREE.DoubleSide;
+  [-1, 1].forEach((sgn) => {
+    const tx = sgn * 0.661, tz = 0.751; /* tangent, outward + toward camera */
+    const cx = sgn * 7.51 + tx * 3.25, cz = -6.61 + tz * 3.25;
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(6.5, 5.5, 0.18), wallMat);
+    wall.position.set(cx, 2.75, cz);
+    wall.rotation.y = Math.atan2(-tz, tx);
+    wall.castShadow = true;
+    wall.receiveShadow = true;
+    state.scene.add(wall);
+  });
+}
+
+function buildRoad(root) {
+  const { asphalt, concrete } = state.texSets;
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    /* Grey asphalt: stain-dominant with a cooled, darkened base — the old
+       1.35 colour multiplier made it read brown. Multiplier is now 1.0
+       in effect: the base below carries the grey, the texture only
+       modulates it. */
+    if (o.name === 'Road') applyPBR(o.material, asphalt, { color: new THREE.Color(0.36, 0.37, 0.41), weight: 0.35, roughness: 0.95 });
+    if (o.name === 'Curbs') applyPBR(o.material, concrete, { color: 0xcfc9bd, weight: 0.25, roughness: 0.9 });
+  });
+  shadowify(root);
+  state.scene.add(root);
+}
+
+function buildLamp(root) {
+  const pivot = root.getObjectByName('LampPivot');
+  state.lampPivot = pivot || root;
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const m = o.material;
+    if (o.name === 'BulbGlass' || o.name === 'BulbNeck') {
+      /* Real glass: physical transmission, not a transparent colour. */
+      o.material = new THREE.MeshPhysicalMaterial({
+        color: 0xffffff, metalness: 0, roughness: 0.06,
+        transmission: 1.0, thickness: 0.05, ior: 1.5,
+        transparent: true, opacity: 1,
+      });
+    } else if (o.name === 'Filament') {
+      m.emissive = new THREE.Color(0xffb347);
+      m.emissiveIntensity = 3.2;
+      m.color.set(0x1a1a1a);
+      state.filament = m;
+    } else if (m && m.name && m.name.indexOf('Brass') === 0) {
+      m.color.set(0xb08d3e); m.metalness = 1.0; m.roughness = 0.28;
+    } else if (o.name === 'Cord') {
+      m.color.set(0x3a2f24); m.roughness = 0.8;
+    }
+    if (o.name.indexOf('Chain') === 0) {
+      state.chainMeshes.push(o);
+      state.chainBaseY.push(o.position.y);
+    }
+  });
+  /* Bulb centre at (2.7, 4.0, -0.5); the GLB pivot is the ceiling anchor,
+     2.27 m above the bulb centre, and the cord runs up through the ceiling. */
+  root.position.copy(LAMP_ROOT);
+  /* Glow halo: a soft additive sprite at the bulb centre, so the bulb reads
+     visibly lit at normal viewing distance (the glass alone renders milky
+     and hides the filament). Follows the pendulum with the lamp. */
+  const gc = document.createElement('canvas');
+  gc.width = 256; gc.height = 256;
+  const gg = gc.getContext('2d');
+  const grad = gg.createRadialGradient(128, 128, 0, 128, 128, 128);
+  grad.addColorStop(0, 'rgba(255, 225, 160, 0.95)');
+  grad.addColorStop(0.25, 'rgba(255, 205, 110, 0.55)');
+  grad.addColorStop(0.6, 'rgba(255, 190, 80, 0.18)');
+  grad.addColorStop(1, 'rgba(255, 190, 80, 0)');
+  gg.fillStyle = grad;
+  gg.fillRect(0, 0, 256, 256);
+  const glowTex = new THREE.CanvasTexture(gc);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: glowTex, color: 0xffc98a, transparent: true, opacity: 0.9,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+  glow.position.set(0, -2.27, 0);
+  glow.scale.setScalar(1.15);
+  root.add(glow);
+  state.bulbGlow = glow;
+  shadowify(root);
+  state.scene.add(root);
+}
+
+/* ---------------- doors ---------------- */
+const FALLBACK_DOORS = [
+  { key: 'journey', title: 'My Journey<br>So Far', color: '#87593f' },
+  { key: '3d', title: '3D', color: '#5a3a25' },
+  { key: 'ai', title: 'AI Making', color: '#384653' },
+  { key: 'coursework', title: 'Coursework', color: '#3d5547' },
+  { key: 'academic', title: 'Academic', color: '#604733' },
+  { key: 'internship', title: 'Experience<br>Opportunities', color: '#552e2f' },
+  { key: 'contact', title: 'Contact', color: '#545045' },
+  { key: 'resume', title: 'Playable<br>Resume', color: '#866049' },
+  { key: 'github', title: 'GitHub', color: '#2c2c2a' },
+  { key: 'brain', title: 'My Brain', color: '#676863' },
+];
+/* Brown doors use the dark-oak set; the rest use the fine-grained set.
+   The stain is the exact approved colour in both cases — the texture only
+   modulates it (stain-dominant, weight 0.30). */
+const BROWN_DOORS = { journey: true, '3d': true, academic: true, resume: true };
+
+function plaqueTexture(title, key) {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 384;
+  const g = c.getContext('2d');
+  g.fillStyle = '#f8f5ee'; g.fillRect(0, 0, 1024, 384);
+  g.strokeStyle = '#b9b2a2'; g.lineWidth = 12; g.strokeRect(16, 16, 992, 352);
+  g.fillStyle = '#2a2620';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  const lines = title.split('<br>');
+  /* Same fit rule as the approved plaque canvases: start at 150 and shrink
+     by 6 until every line fits (<= 934 px). Door 06's "Opportunities"
+     lands at ~114 — full name preserved, no shortening (D-10). */
+  let size = 150;
+  const font = (s) => '700 ' + s + 'px system-ui, -apple-system, "Segoe UI", sans-serif';
+  g.font = font(size);
+  while (size > 40 && lines.some((l) => g.measureText(l).width > 934)) {
+    size -= 6;
+    g.font = font(size);
+  }
+  if (key) state.plaqueFontSizes[key] = size;
+  if (lines.length === 1) g.fillText(lines[0], 512, 192);
+  else {
+    g.fillText(lines[0], 512, 192 - size * 0.58);
+    g.fillText(lines[1], 512, 192 + size * 0.58);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+function buildDoors(doorScene) {
+  const doors = (window.PORTFOLIO && window.PORTFOLIO.DOORS) || FALLBACK_DOORS;
+  const { darkWood, fineWood } = state.texSets;
+  /* Repair the template ONCE (kit.import_door): shift every LeafPivot
+     child -0.53 m in x so the leaf assembly is centred on the frame (the
+     hinge stays at the jamb), then scale the whole template so the leaf
+     is 2.05 m tall. Deep-copy the repaired template x10 — never import
+     (or repair) per door. */
+  const templatePivot = doorScene.getObjectByName('LeafPivot');
+  if (templatePivot) {
+    templatePivot.children.slice().forEach((child) => {
+      child.position.x += LEAF_SHIFT_X;
+    });
+  }
+  doorScene.scale.setScalar(DOOR_SCALE);
+  const template = doorScene;
+
+  doors.forEach((d, i) => {
+    const a = DOOR_ANGLES[i];
+    /* Wrapper (unscaled): arc position + rotation, and the plaque at its
+       true size/height. The scaled door clone lives inside it. */
+    const wrapper = new THREE.Group();
+    wrapper.position.set(WALL_R * Math.sin(a), 0, -WALL_R * Math.cos(a));
+    wrapper.rotation.y = Math.PI - a;
+    const g = template.clone(true);
+    wrapper.add(g);
+    /* Per-door wood: stain-dominant — the approved stain carries the hue,
+       the wood texture only modulates it (~30% luminance) and supplies
+       normal/roughness grain. Wood grain runs vertically on the leaf. */
+    g.traverse((o) => {
+      if (!o.isMesh) return;
+      if (o.material.name === 'WoodLeaf' || o.material.name === 'WoodDark') {
+        o.material = o.material.clone();
+        applyPBR(o.material, BROWN_DOORS[d.key] ? darkWood : fineWood, {
+          color: d.color, weight: 0.30, rotate: Math.PI / 2, roughness: 0.5,
+        });
+      } else if (o.material.name === 'WoodFrame') {
+        o.material = new THREE.MeshStandardMaterial({ color: 0xefe9db, roughness: 0.65 });
+      } else if (o.material.name && o.material.name.indexOf('Brass') === 0) {
+        o.material = o.material.clone();
+        o.material.color.set(0xb08d3e); o.material.metalness = 1.0; o.material.roughness = 0.28;
+      }
+    });
+    shadowify(wrapper);
+    state.scene.add(wrapper);
+    const pivot = g.getObjectByName('LeafPivot');
+    /* Plaque above the door, on the frame (does not swing with the leaf).
+       0.95 x 0.36 m at y = 2.62 m; 1024x384 texture. */
+    const plaque = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.95, 0.36),
+      new THREE.MeshStandardMaterial({ map: plaqueTexture(d.title, d.key), roughness: 0.7 }));
+    plaque.rotation.y = Math.PI;
+    plaque.position.set(0, 2.62, -0.10);
+    plaque.castShadow = true;
+    wrapper.add(plaque);
+    /* Playable Resume: a white paper note pinned to the leaf. */
+    if (d.key === 'resume' && pivot) {
+      const note = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.28, 0.38),
+        new THREE.MeshStandardMaterial({ color: 0xf7f4ec, roughness: 0.85 }));
+      note.rotation.y = Math.PI;
+      note.rotation.z = 0.06;
+      /* Pivot-relative x is post-repair: the leaf spans pivot-relative
+         [-1.06, 0], so -0.35 sits on the leaf. */
+      note.position.set(-0.35, 1.55, -0.045);
+      pivot.add(note);
+    }
+    state.doors.push({
+      key: d.key, group: wrapper, pivot, angle: a,
+      pos: new THREE.Vector3(WALL_R * Math.sin(a), 0, -WALL_R * Math.cos(a)),
+      plaquePos: new THREE.Vector3(
+        (WALL_R - 0.10) * Math.sin(a), 2.62, -(WALL_R - 0.10) * Math.cos(a)),
+    });
+  });
+}
+
+/* ---------------- stickman ---------------- */
+function buildMan(manScene) {
+  state.man = manScene;
+  manScene.position.copy(state.manPos);
+  manScene.rotation.y = -1.1; /* side profile to the camera, as in the reference */
+  manScene.scale.setScalar(1.0); /* large and clearly visible, as in the reference */
+  manScene.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true;
+      o.material.color.set(0x1a1a1a);
+      o.material.roughness = 0.85;
+    }
+    if (o.name === 'HipL' || o.name === 'HipR' || o.name === 'KneeL' ||
+        o.name === 'KneeR' || o.name === 'ShoulderL' || o.name === 'ShoulderR') {
+      state.manParts[o.name] = o;
+      state.manBase[o.name] = o.rotation.x; /* the baked mid-stride pose */
+    }
+  });
+  state.scene.add(manScene);
+}
+
+/* ---------------- road markings ---------------- */
+function _cr(p0, p1, p2, p3, t) {
+  const t2 = t * t, t3 = t2 * t;
+  const c = (a, b, cc, d) => 0.5 * ((2 * b) + (-a + cc) * t + (2 * a - 5 * b + 4 * cc - d) * t2 + (-a + 3 * b - 3 * cc + d) * t3);
+  return { x: c(p0[0], p1[0], p2[0], p3[0]), z: c(p0[1], p1[1], p2[1], p3[1]) };
+}
+function sampleRoad() {
+  const pts = [];
+  for (let i = 0; i < ROAD_CTRL.length - 1; i++) {
+    const p0 = ROAD_CTRL[Math.max(i - 1, 0)];
+    const p1 = ROAD_CTRL[i], p2 = ROAD_CTRL[i + 1];
+    const p3 = ROAD_CTRL[Math.min(i + 2, ROAD_CTRL.length - 1)];
+    for (let j = 0; j < 15; j++) pts.push(_cr(p0, p1, p2, p3, j / 15));
+  }
+  pts.push({ x: ROAD_CTRL[ROAD_CTRL.length - 1][0], z: ROAD_CTRL[ROAD_CTRL.length - 1][1] });
+  let dist = 0;
+  for (let i = 0; i < pts.length; i++) {
+    if (i > 0) dist += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+    const nxt = pts[Math.min(i + 1, pts.length - 1)];
+    const prv = pts[Math.max(i - 1, 0)];
+    let tx = nxt.x - prv.x, tz = nxt.z - prv.z;
+    const tl = Math.hypot(tx, tz) || 1;
+    pts[i].tx = tx / tl; pts[i].tz = tz / tl; pts[i].dist = dist;
+  }
+  return pts;
+}
+function ribbonGeo(samples, offset, halfWidth, y) {
+  const n = samples.length;
+  const pos = new Float32Array(n * 2 * 3);
+  const idx = [];
+  for (let i = 0; i < n; i++) {
+    const s = samples[i];
+    const px = -s.tz, pz = s.tx;
+    pos[(i * 2) * 3] = s.x + px * (offset - halfWidth);
+    pos[(i * 2) * 3 + 1] = y;
+    pos[(i * 2) * 3 + 2] = s.z + pz * (offset - halfWidth);
+    pos[(i * 2 + 1) * 3] = s.x + px * (offset + halfWidth);
+    pos[(i * 2 + 1) * 3 + 1] = y;
+    pos[(i * 2 + 1) * 3 + 2] = s.z + pz * (offset + halfWidth);
+    if (i < n - 1) {
+      const a = i * 2, b = i * 2 + 1, c = i * 2 + 2, d = i * 2 + 3;
+      idx.push(a, b, c, b, d, c);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+function buildRoadMarkings() {
+  const samples = sampleRoad();
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0xf5f2ea, roughness: 0.6,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  });
+  /* White edge lines, both sides, continuous. */
+  [-1.05, 1.05].forEach((off) => {
+    const m = new THREE.Mesh(ribbonGeo(samples, off, 0.045, 0.018), mat);
+    m.receiveShadow = true;
+    state.scene.add(m);
+  });
+  /* Dashed centre line: 1.1 m dashes every 2.4 m. */
+  const dashPos = [], dashIdx = [];
+  let vi = 0;
+  for (let d = 1.2; d < samples[samples.length - 1].dist - 1; d += 2.4) {
+    let s = samples[0];
+    for (const p of samples) { if (p.dist <= d) s = p; else break; }
+    const px = -s.tz, pz = s.tx;
+    const hx = s.tx * 0.55, hz = s.tz * 0.55; /* half length along the road */
+    const hw = 0.07; /* half width */
+    const corners = [
+      [s.x - hx + px * -hw, s.z - hz + pz * -hw],
+      [s.x - hx + px * hw, s.z - hz + pz * hw],
+      [s.x + hx + px * -hw, s.z + hz + pz * -hw],
+      [s.x + hx + px * hw, s.z + hz + pz * hw],
+    ];
+    corners.forEach(([x, z]) => dashPos.push(x, 0.018, z));
+    dashIdx.push(vi, vi + 1, vi + 2, vi + 1, vi + 3, vi + 2);
+    vi += 4;
+  }
+  const dg = new THREE.BufferGeometry();
+  dg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(dashPos), 3));
+  dg.setIndex(dashIdx);
+  dg.computeVertexNormals();
+  const dash = new THREE.Mesh(dg, mat);
+  dash.receiveShadow = true;
+  state.scene.add(dash);
+}
+
+/* ---------------- mobile overlays: label chips + more-doors hints ---------------- */
+function buildOverlays() {
+  const doors = (window.PORTFOLIO && window.PORTFOLIO.DOORS) || FALLBACK_DOORS;
+  const box = $('#doorChips');
+  if (box) {
+    box.innerHTML = '';
+    doors.forEach((d) => {
+      const el = document.createElement('div');
+      el.className = 'door-chip';
+      el.dataset.key = d.key;
+      el.innerHTML = d.title;
+      el.style.display = 'none';
+      box.appendChild(el);
+      state.chips.push({ key: d.key, el });
+    });
+  }
+  const hl = $('#hintLeft'), hr = $('#hintRight');
+  if (hl) hl.addEventListener('click', () => hintPan(-1));
+  if (hr) hr.addEventListener('click', () => hintPan(1));
+}
+/* Tapping a more-doors hint pans the camera to the next cluster and walks
+   the stickman to the first door of that cluster. He does NOT enter it:
+   that door is suppressed until he is dragged away from it. */
+function hintPan(dir) {
+  const vis = visibleDoors();
+  if (!vis.length) return;
+  const idx = dir > 0 ? vis[vis.length - 1] + 1 : vis[0] - 1;
+  if (idx < 0 || idx >= state.doors.length) return;
+  const d = state.doors[idx];
+  const normal = new THREE.Vector3(-Math.sin(d.angle), 0, Math.cos(d.angle));
+  const ap = d.pos.clone().addScaledVector(normal, 1.0);
+  state.manTarget.set(clamp(ap.x, -7, 7), 0, clamp(ap.z, MAN_Z_MIN, 6));
+  /* He walks there on his own (a hint tap is an explicit move order, not
+     autonomous wandering) — but never enters: that door stays suppressed
+     until he is dragged away from it. */
+  state.walking = true;
+  state.suppressDoorKey = d.key;
+  state.camDir = dir;
+  state.panTarget = clamp(d.pos.x - LEAD * dir, CAMX_MIN, CAMX_MAX);
+  state.panHold = false;
+}
+/* Indices of the doors fully in frame right now (by projected door edges). */
+function visibleDoors() {
+  const vw = window.innerWidth;
+  const out = [];
+  state.doors.forEach((d, i) => {
+    const dirX = -Math.cos(d.angle), dirZ = -Math.sin(d.angle);
+    const l = state.screenPos(d.pos.x + dirX * 0.53, 1.0, d.pos.z + dirZ * 0.53);
+    const r = state.screenPos(d.pos.x - dirX * 0.53, 1.0, d.pos.z - dirZ * 0.53);
+    if (l.behind || r.behind) return;
+    if (Math.min(l.x, r.x) >= 2 && Math.max(l.x, r.x) <= vw - 2) out.push(i);
+  });
+  return out;
+}
+function updateOverlays() {
+  const chipsBox = $('#doorChips');
+  const hintL = $('#hintLeft'), hintR = $('#hintRight');
+  const pull = $('#pullHint');
+  if (!chipsBox) return;
+  const vw = window.innerWidth, vh = window.innerHeight;
+  /* Label chips: portrait only, repositioned every frame the camera moves,
+     hidden when the door leaves the frame. */
+  if (state.isPortrait && state.ready) {
+    chipsBox.style.display = 'block';
+    const shown = [];
+    state.doors.forEach((d, i) => {
+      const chip = state.chips[i];
+      if (!chip) return;
+      const sp = state.screenPos(d.plaquePos.x, d.plaquePos.y, d.plaquePos.z);
+      if (sp.behind || sp.x < 0 || sp.x > vw || sp.y < 0 || sp.y > vh) {
+        chip.el.style.display = 'none';
+        return;
+      }
+      chip.el.style.display = 'block';
+      chip.el.style.left = sp.x + 'px';
+      chip.el.style.top = sp.y + 'px';
+      shown.push({ key: d.key, el: chip.el, x: sp.x });
+    });
+    /* Overlap check, loud: warn when adjacent chips clear by < 4 px.
+       Door 06's two-line chip is relaxed (D-10): ~5 px/side overhang
+       allowed, so its pairs only fail on actual overlap.
+       Use visual bounds: getBoundingClientRect accounts for the
+       translate(-50%,-50%) centring; offsetLeft/offsetWidth do not. */
+    let overlap = false;
+    for (let i = 0; i + 1 < shown.length; i++) {
+      const a = shown[i], b = shown[i + 1];
+      const aR = a.el.getBoundingClientRect();
+      const bR = b.el.getBoundingClientRect();
+      const clearance = bR.left - aR.right;
+      const involves06 = a.key === 'internship' || b.key === 'internship';
+      const limit = involves06 ? 0 : 4;
+      if (clearance < limit) {
+        overlap = true;
+        console.warn('[hall3d] CHIP OVERLAP: "' + a.key + '" and "' + b.key +
+          '" clear by ' + clearance.toFixed(1) + ' px (limit ' + limit + ' px)');
+      }
+    }
+    state.chipOverlap = overlap;
+    /* More-doors hints: live counts of doors not fully in frame in each
+       direction; hidden when none remain that way. */
+    const vis = visibleDoors();
+    if (vis.length && hintL && hintR) {
+      const leftN = vis[0], rightN = state.doors.length - 1 - vis[vis.length - 1];
+      if (leftN > 0) {
+        hintL.hidden = false;
+        hintL.textContent = '‹ ' + leftN + ' more door' + (leftN === 1 ? '' : 's');
+      } else hintL.hidden = true;
+      if (rightN > 0) {
+        hintR.hidden = false;
+        hintR.textContent = rightN + ' more door' + (rightN === 1 ? '' : 's') + ' ›';
+      } else hintR.hidden = true;
+    } else {
+      if (hintL) hintL.hidden = true;
+      if (hintR) hintR.hidden = true;
+    }
+  } else {
+    chipsBox.style.display = 'none';
+    if (hintL) hintL.hidden = true;
+    if (hintR) hintR.hidden = true;
+  }
+  /* PULL hint: shown beside the chain whenever the bulb is in frame
+     (desktop always; mobile only in the right portion of the pan),
+     always fully inside the viewport. */
+  if (pull && state.ready) {
+    const sp = state.screenPos(CHAIN_HIT.x, 3.9, CHAIN_HIT.z);
+    if (!sp.behind && sp.x > 0 && sp.x < vw && sp.y > 0 && sp.y < vh) {
+      pull.hidden = false;
+      pull.style.left = clamp(sp.x + 34, 8, vw - 60) + 'px';
+      pull.style.top = clamp(sp.y - 6, 8, vh - 20) + 'px';
+    } else {
+      pull.hidden = true;
+    }
+  }
+}
+
+/* ---------------- camera framing ---------------- */
+function followCamX() {
+  return clamp(state.manPos.x - LEAD * state.camDir, CAMX_MIN, CAMX_MAX);
+}
+function applyMobileCamera() {
+  const cam = state.camera;
+  cam.position.set(state.camX, MOB_Y, MOB_Z);
+  state.camLook = new THREE.Vector3(state.camX, MOB_LOOK_Y, MOB_LOOK_Z);
+  cam.lookAt(state.camLook);
+}
+function layoutCamera(initial) {
+  const w = window.innerWidth, h = window.innerHeight;
+  const portrait = h > w * 1.05;
+  state.isPortrait = portrait;
+  const cam = state.camera;
+  cam.aspect = w / h;
+  cam.fov = portrait ? MOB_FOV : DESK_FOV;
+  cam.updateProjectionMatrix();
+  state.renderer.setSize(w, h);
+  if (initial || (!state.opening && !state.camAnim && !state.worldOpen && !state.lastRoomKey)) {
+    if (portrait) {
+      if (!state.panHold) state.camX = followCamX();
+      applyMobileCamera();
+    } else {
+      cam.position.copy(CAM_HOME);
+      state.camLook = new THREE.Vector3().copy(CAM_LOOK);
+      cam.lookAt(state.camLook);
+    }
+  }
+}
+
+/* ---------------- interaction: drag the man, pull the chain, tilt ---------------- */
+let motionAsked = false;
+function requestMotionPermission() {
+  if (motionAsked) return;
+  motionAsked = true;
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
+      DeviceOrientationEvent.requestPermission().catch(() => {});
+    }
+  } catch (e) {}
+}
+window.addEventListener('deviceorientation', (e) => {
+  if (e.gamma == null) return;
+  /* Same way as the phone: tilt right (gamma +) -> bulb goes right. */
+  state.tiltTarget.x = clamp(e.gamma * 0.004, -0.35, 0.35);
+  if (e.beta != null) state.tiltTarget.y = clamp((e.beta - 45) * 0.002, -0.2, 0.2);
+});
+
+function toggleLight() {
+  state.lightsOn = !state.lightsOn;
+  if (state.lampLight) state.lampLight.intensity = state.lightsOn ? 20 : 0;
+  if (state.filament) state.filament.emissiveIntensity = state.lightsOn ? 3.2 : 0.05;
+  if (state.bulbGlow) state.bulbGlow.visible = state.lightsOn;
+  if (state.hemi) state.hemi.intensity = state.lightsOn ? 1.15 : 0.45;
+  state.tiltVelX = (state.tiltVelX || 0) + (Math.random() > 0.5 ? 1 : -1) * 0.05;
+}
+
+function bindInteraction() {
+  const el = state.renderer.domElement;
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const hitPoint = new THREE.Vector3();
+  state.dragOff = new THREE.Vector3();
+
+  const manHit = new THREE.Mesh(
+    new THREE.SphereGeometry(1.1, 8, 8),
+    new THREE.MeshBasicMaterial({ visible: false }));
+  manHit.name = 'ManHit';
+  state.scene.add(manHit);
+  state.manHit = manHit;
+  const chainHit = new THREE.Mesh(
+    new THREE.SphereGeometry(0.5, 8, 8),
+    new THREE.MeshBasicMaterial({ visible: false }));
+  chainHit.name = 'ChainHit';
+  chainHit.position.copy(CHAIN_HIT);
+  state.scene.add(chainHit);
+  state.chainHit = chainHit;
+
+  function setNDC(e) {
+    const r = el.getBoundingClientRect();
+    ndc.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+    ndc.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+  }
+  function floorPoint(e) {
+    setNDC(e);
+    ray.setFromCamera(ndc, state.camera);
+    return ray.ray.intersectPlane(floorPlane, hitPoint) ? hitPoint : null;
+  }
+
+  el.addEventListener('pointerdown', (e) => {
+    if (state.opening || state.worldOpen || state.lastRoomKey) return;
+    requestMotionPermission();
+    state.panHold = false;
+    state.panTarget = null;
+    state.walking = false;
+    setNDC(e);
+    ray.setFromCamera(ndc, state.camera);
+    if (ray.intersectObject(chainHit, false).length) {
+      state.chainDrag = { startY: e.clientY, pulled: false };
+      el.setPointerCapture(e.pointerId);
+      return;
+    }
+    manHit.position.copy(state.manPos); manHit.position.y = 0.8;
+    if (ray.intersectObject(manHit, false).length ||
+        ray.intersectObject(state.man, true).length) {
+      state.manDragging = true;
+      el.setPointerCapture(e.pointerId);
+      const p = floorPoint(e);
+      if (p) state.dragOff.set(state.manPos.x - p.x, 0, state.manPos.z - p.z);
+    }
+  });
+
+  el.addEventListener('pointermove', (e) => {
+    state.lastPointer = { x: e.clientX, y: e.clientY };
+    if (state.chainDrag) {
+      const dy = clamp(e.clientY - state.chainDrag.startY, 0, 52);
+      if (dy > 34) state.chainDrag.pulled = true;
+      const k = (dy / 52) * 0.3;
+      state.chainMeshes.forEach((m, i) => { m.position.y = state.chainBaseY[i] - k; });
+      return;
+    }
+    if (!state.manDragging) return;
+    const p = floorPoint(e);
+    if (!p) return;
+    /* If the pointer is near a door on screen, walk to that door's approach
+       point (just in front of it) instead of the raw floor point. The floor
+       raycast of a door's screen position lands behind the wall and can sit
+       closer to a neighbouring door than to the door the visitor aimed at
+       (doors are only ~1.44 apart), so dragging to the 3D door used to open
+       the Journey door instead. Snap to the nearest door within range. */
+    const rect = state.renderer.domElement.getBoundingClientRect();
+    const snapR = Math.max(30, rect.width * 0.06);
+    let snapDoor = null, snapD = snapR;
+    for (const d of state.doors) {
+      const sp = state.screenPos(d.pos.x, 1.2, d.pos.z);
+      if (sp.behind) continue;
+      const dd = Math.hypot(sp.x - e.clientX, sp.y - e.clientY);
+      if (dd < snapD) { snapD = dd; snapDoor = d; }
+    }
+    if (snapDoor) {
+      const n = new THREE.Vector3(-Math.sin(snapDoor.angle), 0, Math.cos(snapDoor.angle));
+      const ap = snapDoor.pos.clone().addScaledVector(n, 1.0);
+      state.manTarget.set(clamp(ap.x, -7, 7), 0, clamp(ap.z, MAN_Z_MIN, 6));
+    } else {
+      state.manTarget.set(
+        clamp(p.x + state.dragOff.x, -7, 7), 0,
+        clamp(p.z + state.dragOff.z, MAN_Z_MIN, 6));
+    }
+    unlockCheck();
+    /* Do NOT check doors mid-drag: dragging the man past a door to reach
+       its neighbour must not open the door he passes (the doors are only
+       ~1.44 apart and the trigger radius is 1.2). A door opens on drop
+       (endDrag -> checkDoors(true)) or once he arrives and dwells
+       (tick -> checkDoors(false) when not dragging). */
+  });
+
+  function endDrag() {
+    if (state.chainDrag) {
+      const pulled = state.chainDrag.pulled;
+      state.chainDrag = null;
+      if (pulled) toggleLight();
+      return;
+    }
+    if (!state.manDragging) return;
+    state.manDragging = false;
+    state.edgePan = 0;
+    checkDoors(true);
+  }
+  el.addEventListener('pointerup', endDrag);
+  el.addEventListener('pointercancel', endDrag);
+
+  const backBtn = $('#world3dBack');
+  if (backBtn) backBtn.addEventListener('click', () => {
+    if (!state.worldOpen) return;
+    const d = state.doors.find((x) => x.key === '3d');
+    if (d) returnToHall(d, true);
+  });
+}
+
+/* ---------------- doors: proximity, swing, camera, entry ---------------- */
+function nearestDoor() {
+  let best = null, bestD = 1.2;
+  for (const d of state.doors) {
+    const dist = Math.hypot(state.manPos.x - d.pos.x, state.manPos.z - d.pos.z);
+    if (dist < bestD) { bestD = dist; best = d; }
+  }
+  return best;
+}
+function checkDoors(dropped) {
+  if (state.opening || state.worldOpen || state.lastRoomKey) return;
+  const d = nearestDoor();
+  if (!d || d.key === state.lockedKey || d.key === state.suppressDoorKey) {
+    state.dwellKey = null;
+    return;
+  }
+  if (state.dwellKey !== d.key) {
+    state.dwellKey = d.key; state.dwellSince = performance.now(); return;
+  }
+  if (performance.now() - state.dwellSince > 220 || dropped) {
+    state.dwellKey = null;
+    openDoor(d);
+  }
+}
+function unlockCheck() {
+  if (!state.lockedKey) return;
+  if (Math.hypot(state.manPos.x - state.lockedPos.x,
+                 state.manPos.z - state.lockedPos.z) > 2.2) state.lockedKey = null;
+}
+function suppressCheck() {
+  if (!state.suppressDoorKey) return;
+  const d = state.doors.find((x) => x.key === state.suppressDoorKey);
+  if (!d) { state.suppressDoorKey = null; return; }
+  if (Math.hypot(state.manPos.x - d.pos.x, state.manPos.z - d.pos.z) > 2.2) {
+    state.suppressDoorKey = null;
+  }
+}
+
+const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+function animateCamera(toPos, toLook, dur, onDone) {
+  state.camAnim = {
+    fromPos: state.camera.position.clone(), toPos: toPos.clone(),
+    fromLook: state.camLook.clone(), toLook: toLook.clone(),
+    t: 0, dur, onDone,
+  };
+}
+function animateLeaf(pivot, to, dur, onDone) {
+  if (!pivot) { if (onDone) onDone(); return; }
+  state.leafAnim = { pivot, from: pivot.rotation.y, to, t: 0, dur, onDone };
+}
+
+function openDoor(d) {
+  if (state.opening || state.worldOpen || state.lastRoomKey) return;
+  state.opening = { key: d.key };
+  const is3d = d.key === '3d';
+  const normal = new THREE.Vector3(-Math.sin(d.angle), 0, Math.cos(d.angle));
+  const inFront = d.pos.clone().addScaledVector(normal, 2.6); inFront.y = 1.6;
+  const doorCentre = d.pos.clone(); doorCentre.y = 1.25;
+  animateLeaf(d.pivot, is3d ? 1.9 : 1.5, 0.7);
+  animateCamera(inFront, doorCentre, 0.9, () => {
+    if (is3d) {
+      const beyond = d.pos.clone().addScaledVector(normal, -1.4); beyond.y = 1.6;
+      const farLook = d.pos.clone().addScaledVector(normal, -6); farLook.y = 1.2;
+      animateCamera(beyond, farLook, 0.8, () => enterWorld(d));
+    } else {
+      if (window.PORTFOLIO && window.PORTFOLIO.openRoom) {
+        state.lastRoomKey = d.key;
+        window.PORTFOLIO.openRoom(d.key);
+      }
+      state.opening = null;
+    }
+  });
+}
+
+function enterWorld(d) {
+  state.worldOpen = true;
+  state.opening = null;
+  const overlay = $('#world3d');
+  const frame = $('#world3dFrame');
+  const note = $('#world3dNote');
+  if (!state.worldLoaded) {
+    state.worldLoaded = true;
+    frame.src = '3d/';
+    let loaded = false;
+    frame.addEventListener('load', () => { loaded = true; if (note) note.hidden = true; }, { once: true });
+    setTimeout(() => { if (!loaded && note) note.hidden = false; }, 10000);
+  }
+  overlay.classList.add('open');
+  overlay.setAttribute('aria-hidden', 'false');
+}
+
+function returnToHall(d, fromWorld) {
+  if (fromWorld) {
+    const overlay = $('#world3d');
+    overlay.classList.remove('open');
+    overlay.setAttribute('aria-hidden', 'true');
+    state.worldOpen = false;
+  }
+  state.lastRoomKey = null;
+  const normal = new THREE.Vector3(-Math.sin(d.angle), 0, Math.cos(d.angle));
+  const manSpot = d.pos.clone().addScaledVector(normal, 1.8);
+  manSpot.y = 0;
+  state.manPos.copy(manSpot);
+  state.manTarget.copy(manSpot);
+  state.lockedKey = d.key;
+  state.lockedPos.copy(manSpot);
+  animateLeaf(d.pivot, 0, 0.6);
+  if (state.isPortrait) {
+    /* Mobile "home" is the follow position for the stickman's current spot
+       (he is at the door he just left) — the camera does NOT reset to the
+       left end of the hall. */
+    const cx = clamp(manSpot.x - LEAD * state.camDir, CAMX_MIN, CAMX_MAX);
+    state.camX = cx;
+    animateCamera(new THREE.Vector3(cx, MOB_Y, MOB_Z),
+      new THREE.Vector3(cx, MOB_LOOK_Y, MOB_LOOK_Z), 0.9);
+  } else {
+    animateCamera(CAM_HOME, CAM_LOOK, 0.9);
+  }
+}
+
+function startRoomPoll() {
+  let wasOpen = false;
+  setInterval(() => {
+    if (!window.PORTFOLIO || !window.PORTFOLIO.isRoomOpen) return;
+    const nowOpen = window.PORTFOLIO.isRoomOpen();
+    if (wasOpen && !nowOpen && state.lastRoomKey) {
+      const d = state.doors.find((x) => x.key === state.lastRoomKey);
+      if (d) returnToHall(d, false);
+    }
+    wasOpen = nowOpen;
+  }, 120);
+}
+
+/* ---------------- animation loop ---------------- */
+function tick(dtOverride) {
+  const dt = dtOverride !== undefined ? dtOverride : Math.min(state.clock.getDelta(), 0.05);
+  if (!state.camLook) state.camLook = new THREE.Vector3().copy(CAM_LOOK);
+
+  if (state.camAnim) {
+    const a = state.camAnim;
+    a.t += dt / a.dur;
+    const e = easeInOut(Math.min(a.t, 1));
+    state.camera.position.lerpVectors(a.fromPos, a.toPos, e);
+    state.camLook.lerpVectors(a.fromLook, a.toLook, e);
+    state.camera.lookAt(state.camLook);
+    if (a.t >= 1) { const cb = a.onDone; state.camAnim = null; if (cb) cb(); }
+  }
+  if (state.leafAnim) {
+    const l = state.leafAnim;
+    l.t += dt / l.dur;
+    const e = easeInOut(Math.min(l.t, 1));
+    l.pivot.rotation.y = lerp(l.from, l.to, e);
+    if (l.t >= 1) { const cb = l.onDone; state.leafAnim = null; if (cb) cb(); }
+  }
+
+  /* The man follows his drag target; limbs swing with travel, settle to the
+     baked mid-stride pose when he stands still. */
+  if (state.man) {
+    const prev = state.manPos.clone();
+    if (state.manDragging) state.manPos.lerp(state.manTarget, 0.45);
+    else if (state.walking) {
+      /* Hint-ordered walk: steady pace toward the target, stopping on
+         arrival. Door checks stay off while walking (see below). */
+      const dxz = Math.hypot(state.manTarget.x - state.manPos.x, state.manTarget.z - state.manPos.z);
+      if (dxz < 0.06) state.walking = false;
+      else state.manPos.lerp(state.manTarget, 0.08);
+    }
+    const dx = state.manPos.x - prev.x, dz = state.manPos.z - prev.z;
+    const speed = Math.hypot(dx, dz);
+    if (speed > 0.0004) {
+      if (Math.abs(dx) > 0.0004) state.camDir = dx > 0 ? 1 : -1;
+      const targetRot = Math.atan2(-dx, -dz);
+      let dr = targetRot - state.man.rotation.y;
+      while (dr > Math.PI) dr -= 2 * Math.PI;
+      while (dr < -Math.PI) dr += 2 * Math.PI;
+      state.man.rotation.y += dr * 0.25;
+      state.walkPhase += speed * 3.5;
+      state.walkSpeed = lerp(state.walkSpeed, 1, 0.3);
+    } else {
+      state.walkSpeed = lerp(state.walkSpeed, 0, 0.08);
+    }
+    const w = state.walkSpeed, ph = state.walkPhase;
+    const P = state.manParts, B = state.manBase;
+    if (P.HipL) P.HipL.rotation.x = lerp(B.HipL, B.HipL + Math.sin(ph) * 0.5, w);
+    if (P.HipR) P.HipR.rotation.x = lerp(B.HipR, B.HipR - Math.sin(ph) * 0.5, w);
+    if (P.KneeL) P.KneeL.rotation.x = lerp(B.KneeL, B.KneeL + Math.max(0, -Math.sin(ph)) * 0.45, w);
+    if (P.KneeR) P.KneeR.rotation.x = lerp(B.KneeR, B.KneeR + Math.max(0, Math.sin(ph)) * 0.45, w);
+    if (P.ShoulderL) P.ShoulderL.rotation.x = lerp(B.ShoulderL, B.ShoulderL - Math.sin(ph) * 0.4, w);
+    if (P.ShoulderR) P.ShoulderR.rotation.x = lerp(B.ShoulderR, B.ShoulderR + Math.sin(ph) * 0.4, w);
+    state.man.position.copy(state.manPos);
+  }
+
+  /* Mobile panning camera: follow the stickman with a 1.55 m leading offset
+     in his direction of travel (lerped, never snapped), clamped to
+     ±2.85 m. A hint tap sets panTarget instead. Edge-pan during a drag
+     pans the hall at up to 2 m/s while the pointer hugs a screen edge. */
+  if (state.isPortrait && !state.camAnim && !state.opening && !state.worldOpen && !state.lastRoomKey) {
+    if (state.manDragging && state.lastPointer) {
+      const r = state.renderer.domElement.getBoundingClientRect();
+      const edge = r.width * 0.08;
+      if (state.lastPointer.x < r.left + edge) state.edgePan = -1;
+      else if (state.lastPointer.x > r.right - edge) state.edgePan = 1;
+      else state.edgePan = 0;
+    } else state.edgePan = 0;
+    if (state.edgePan !== 0) {
+      state.panTarget = null;
+      state.camX = clamp(state.camX + state.edgePan * 2.0 * dt, CAMX_MIN, CAMX_MAX);
+    } else if (state.panTarget !== null) {
+      state.camX += (state.panTarget - state.camX) * Math.min(1, dt * 4);
+      if (Math.abs(state.panTarget - state.camX) < 0.03) {
+        state.camX = state.panTarget;
+        state.panTarget = null;
+      }
+    } else if (!state.panHold) {
+      const target = followCamX();
+      state.camX += (target - state.camX) * Math.min(1, dt * 5);
+    }
+    applyMobileCamera();
+  }
+
+  /* Lamp pendulum: a little spring chasing the phone's tilt. */
+  if (state.lampPivot) {
+    state.tiltVelX = state.tiltVelX || 0;
+    state.tiltVelY = state.tiltVelY || 0;
+    state.tiltVelX += (state.tiltTarget.x - state.tiltCur.x) * 0.045;
+    state.tiltVelX *= 0.92;
+    state.tiltCur.x += state.tiltVelX;
+    state.tiltVelY += (state.tiltTarget.y - state.tiltCur.y) * 0.045;
+    state.tiltVelY *= 0.92;
+    state.tiltCur.y += state.tiltVelY;
+    state.lampPivot.rotation.z = state.tiltCur.x;
+    state.lampPivot.rotation.x = state.tiltCur.y;
+  }
+  /* Pull chain springs back to rest when released. */
+  if (!state.chainDrag && state.chainMeshes.length) {
+    state.chainMeshes.forEach((m, i) => {
+      m.position.y = lerp(m.position.y, state.chainBaseY[i], 0.25);
+    });
+  }
+
+  suppressCheck();
+  /* No door checks while dragging (drop decides) or while walking on a hint
+     order (he passes other doors on the way — none may open). */
+  if (!state.manDragging && !state.walking) checkDoors(false);
+  updateOverlays();
+  if (!state.noRender) state.renderer.render(state.scene, state.camera);
+}
+
+/* ---------------- boot ---------------- */
+init().catch((err) => bail('init failed', err));

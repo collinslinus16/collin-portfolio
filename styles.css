@@ -85,24 +85,36 @@ img{display:block;max-width:100%}
 #walker.flip .flipwrap{transform:scaleX(-1)}
 
 /* ---------- intro / pills ---------- */
-.intro{position:absolute;left:4.5%;top:4.5%;z-index:20;max-width:48%}
-.kicker{font:600 clamp(13px,1.5vw,17px)/1.3 var(--mono);color:#5c564a;letter-spacing:.02em}
-.iam{font-size:clamp(42px,7.2vw,86px);line-height:.98;font-weight:800;letter-spacing:-.02em;margin-top:6px}
-.typed{margin-top:14px;display:inline-block;background:#17150f;color:#e8f5e9;border-radius:9px;
-  padding:11px 15px;font:500 clamp(14px,1.9vw,22px)/1.4 var(--mono);
-  box-shadow:0 8px 22px rgba(23,21,15,.22);max-width:100%}
-.typed .tok-k{color:#8ab4ff}.typed .tok-v{color:#7dd3a8}.typed .tok-s{color:#ffd479}
-.typed .tok-role{font-weight:700}
-.caret{display:inline-block;width:.6em;height:1.05em;background:#7dd3a8;vertical-align:-.16em;
-  margin-left:2px;animation:blink 1s steps(1) infinite}
-@keyframes blink{50%{opacity:0}}
-.sub{margin-top:16px;font-size:clamp(14px,1.6vw,18px);line-height:1.5;color:var(--ink-soft);max-width:540px}
-.sub b{color:var(--ink)}
+.intro{position:absolute;left:4.5%;top:3%;z-index:20;max-width:40%}
+.name{font:800 15px/1.25 var(--sans);letter-spacing:.14em;color:var(--ink)}
+.subline{font:500 13px/1.4 var(--sans);color:#6b655a;margin-top:4px}
+.kicker{font:600 15px/1.3 var(--mono);color:#5c564a;letter-spacing:.02em;margin-top:6px}
+.iam{font-size:clamp(38px,5.5vw,46px);line-height:.98;font-weight:800;letter-spacing:-.02em;margin-top:2px}
+.iam .dev{background:linear-gradient(90deg,#1f6f8b,#2a9d8f);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  border-bottom:3px solid transparent;
+  border-image:linear-gradient(90deg,#1f6f8b,#2a9d8f) 1}
+.sub{margin-top:8px;font-size:15px;line-height:1.5;color:var(--ink-soft);max-width:520px}
+.mobile-drag{display:none}
 .pills{position:absolute;right:3%;bottom:4%;z-index:20;display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
 .pill{background:#fff;border:1px solid #e2dccb;border-radius:999px;padding:9px 17px;
   font:600 13px/1 var(--mono);box-shadow:0 3px 10px rgba(60,45,20,.1);white-space:nowrap}
 
-/* ---------- hanging bulb: real string, real pull, tilts with the phone ---------- */
+/* ---------- mobile hall overlays: door label chips, more-doors hints, PULL ---------- */
+#doorChips{position:absolute;inset:0;z-index:15;pointer-events:none;display:none}
+.door-chip{position:absolute;transform:translate(-50%,-50%);z-index:15;
+  background:#fff;color:#2a2620;border:1px solid #e3dcc9;border-radius:999px;
+  box-shadow:0 2px 8px rgba(60,45,20,.25);padding:3px 4px;text-align:center;
+  font:700 10px/1.25 "Noto Sans Condensed","Arial Narrow","Helvetica Neue Condensed",sans-serif-condensed,sans-serif;
+  font-stretch:condensed;letter-spacing:.01em;white-space:nowrap;pointer-events:none}
+#moreHints{position:absolute;top:96px;left:0;right:0;z-index:16;pointer-events:none}
+#hintLeft,#hintRight{position:absolute;top:0;pointer-events:auto;
+  background:#17150f;color:#f4f1e8;border-radius:999px;padding:7px 12px;
+  font:600 12px/1 var(--mono);box-shadow:0 3px 10px rgba(0,0,0,.3);white-space:nowrap}
+#hintLeft{left:8px}
+#hintRight{right:8px}
+#pullHint{position:absolute;z-index:25;pointer-events:none;
+  font:600 10px/1.2 var(--mono);color:#8a8371;letter-spacing:.08em;white-space:nowrap}
 #bulb{position:absolute;top:0;right:5.5%;width:118px;height:250px;z-index:45;
   transform-origin:50% 0;will-change:transform}
 #bulb .cord{width:2px;height:86px;margin:0 auto;background:linear-gradient(180deg,#8a7a5c,#5d4f38)}
@@ -220,7 +232,12 @@ table.grades td.g{font:700 16px var(--mono);color:#ffd479}
 .orb-item::before{content:"○ ";color:#8a8371}
 
 @media (max-width:700px){
-  .intro{max-width:64%;left:5%;top:3.5%}
+  /* Compact mobile header (revised-design.md §2): name line + drag line
+     only, ≤ 90 px tall. The headline, sub-line, kicker and subtext stay
+     on desktop. */
+  .intro{max-width:92%;left:5%;top:3%}
+  .intro .subline,.intro .kicker,.intro .iam,.intro .sub{display:none}
+  .mobile-drag{display:block;font:600 14px/1.4 var(--sans);color:#5c564a;margin-top:5px}
   .sub{max-width:92%}
   #bulb{right:3%;width:92px;height:210px;transform-origin:50% 0}
   #bulb .cord{height:64px}
@@ -302,7 +319,7 @@ table.grades td.g{font:700 16px var(--mono);color:#ffd479}
 .grade-row:hover .skill{color:#9be9a8;font-weight:700}
 .skill{color:#cfc9b8}
 
-/* ---------- Internship: Role Fit switcher ---------- */
+/* ---------- Experience & Opportunities: Role Fit switcher ---------- */
 .role-switch{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 .role-btn{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:10px 16px;font:600 13px var(--mono);color:#f4f1e8}
 .role-btn.active{background:#9be9a8;color:#12230f;border-color:#9be9a8}
@@ -333,3 +350,27 @@ table.grades td.g{font:700 16px var(--mono);color:#ffd479}
 .gh-readout{margin-top:10px;font:600 13px var(--mono);color:#9be9a8;min-height:18px}
 .gh-cell{cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.28)}
 .gh-cell:hover{outline:2px solid #fff}
+
+/* ---------- real 3D hall (Three.js) ---------- */
+/* The canvas sits behind the intro/pills and fades in over the CSS hall.
+   When the 3D hall is live, the CSS hall pieces hide and the canvas runs. */
+#gl{position:absolute;inset:0;z-index:1;opacity:0;transition:opacity .7s ease;pointer-events:none}
+#gl canvas{display:block;width:100%;height:100%;touch-action:none}
+html.hall3d #gl{opacity:1;pointer-events:auto}
+html.hall3d .wall,html.hall3d #roadSvg,html.hall3d #arc,html.hall3d #walker,html.hall3d #bulb{display:none}
+html.hall3d #darkness{display:none}
+html.hall3d .intro,html.hall3d .pills{pointer-events:auto}
+
+/* ---------- the live drivable 3D world (entered through the 3D door) ---------- */
+#world3d{position:fixed;inset:0;z-index:300;display:none;background:#0b0d0c}
+#world3d.open{display:block;animation:worldIn .45s cubic-bezier(.2,.7,.2,1) both}
+@keyframes worldIn{from{opacity:0}to{opacity:1}}
+#world3dFrame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#0b0d0c}
+#world3dBack{position:absolute;left:22px;bottom:22px;z-index:2;background:#17150f;color:#9be9a8;
+  border:1px solid #3a3a34;padding:11px 18px;border-radius:9px;font:700 15px/1 var(--mono);
+  box-shadow:0 8px 20px rgba(0,0,0,.5);cursor:pointer}
+#world3dBack:hover{border-color:#9be9a8}
+#world3dNote{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;
+  background:rgba(18,16,12,.9);color:#f4f1e8;border-radius:12px;padding:18px 22px;
+  font:500 15px/1.5 var(--sans);text-align:center}
+#world3dNote a{color:#9be9a8}
