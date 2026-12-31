@@ -24,7 +24,10 @@
 </head>
 <body>
 <div id="stage">
-  <!-- Real 3D hall (Three.js). If it cannot load, the CSS hall below stays. -->
+  <!-- First paint: a single loading line on a flat colour. The flat CSS hall
+       below stays hidden until WebGL fails (then bail() shows it); the 3D
+       canvas fades in once it has drawn its first real frame. -->
+  <div id="hallLoading" role="status">Entering the hall</div>
   <div id="gl" aria-hidden="true"></div>
   <div class="wall"></div>
 
@@ -76,7 +79,7 @@
   </div>
   <div id="pullHint" hidden>PULL</div>
 
-  <!-- hanging bulb: real string, real pull, tilts with the phone -->
+  <!-- hanging bulb: real string, real pull -->
   <div id="bulb" aria-label="Pull the chain to switch the light">
     <div class="cord"></div>
     <div class="socket"></div>
@@ -101,12 +104,33 @@
   <div id="darkness" aria-hidden="true"></div>
 </div>
 
+<!-- Plain recruiter fallback row: always in the HTML, one quiet text line
+     under the world — Email · PDF · Experience. Visible with or without
+     WebGL, and if the drag glitches. Not a second design. -->
+<nav id="fallbackRow" aria-label="Quick links">
+  <a href="mailto:collinslinus16@gmail.com">Email</a> · <a href="resume.pdf" target="_blank" rel="noopener">PDF</a> · <a href="#" id="fallbackExperience">Experience</a>
+</nav>
+
 <!-- The live drivable 3D world, entered through the 3D door. The iframe loads
      only when the door is first opened. -->
 <div id="world3d" aria-hidden="true">
-  <iframe id="world3dFrame" title="The drivable 3D world" allow="autoplay; fullscreen" sandbox="allow-scripts allow-same-origin allow-forms allow-pointer-lock"></iframe>
+  <iframe id="world3dFrame" title="The drivable 3D world" allow="autoplay; fullscreen" sandbox="allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups"></iframe>
   <button id="world3dBack">&larr; cd .. &middot; Back to the Hall</button>
   <p id="world3dNote" hidden>The 3D world did not load. <a href="3d/" target="_blank" rel="noopener">Open it directly &nearr;</a></p>
+</div>
+
+<!-- The Coursework 3D room (Step 4): a real Three.js room behind the
+     Coursework door — never the .room panel below. Tap a workstation to
+     read its bench card; walk back out the door (or use the button) to
+     return to the hall. The .room panel below stays as the CSS-hall
+     fallback (no WebGL) and as the copy source for the bench cards. -->
+<button id="cwBack" type="button">&larr; Back to the Hall</button>
+<div id="cwPanel" role="dialog" aria-label="Workstation">
+  <div class="room-card cw-card">
+    <h2 id="cwTitle"></h2>
+    <div id="cwBody"></div>
+    <button id="cwClose" type="button">&larr; Back to the benches</button>
+  </div>
 </div>
 
 <audio id="brainAudio" loop preload="metadata" src="https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/e5/0b/bf/e50bbf6c-3397-16be-2bf1-07f569b93b8d/mzaf_10822354127862059446.plus.aac.p.m4a"></audio>
@@ -124,10 +148,7 @@
         <div class="t-track"><span class="t-fill" id="tFill"></span></div>
         <div class="t-stations" id="tStations"></div>
       </div>
-      <div class="t-artifact" id="journeyArtifact">
-        <b>Loading the map…</b>
-        <span>Stations are on their way.</span>
-      </div>
+      <div class="t-artifact" id="journeyArtifact"></div>
     </div>
   </div>
   <div class="room-man"></div>
@@ -279,17 +300,11 @@ ORDER BY grade;</pre>
 
     <div class="room-card bench">
       <h2>COMP 1234 — live code</h2>
-      <p>Introduction to Web Development. Both snippets below are from this very site&rsquo;s own code.</p>
-      <pre class="code"><span class="c-k">function</span> <span class="c-f">dragMan</span>(e) {
-  man.x = <span class="c-f">clamp</span>(e.clientX - start.x, <span class="c-n">14</span>, stageW - <span class="c-n">14</span>);
-  man.y = <span class="c-f">clamp</span>(e.clientY - start.y, top, stageH * <span class="c-n">0.97</span>);
-  <span class="c-f">positionWalker</span>();
-  <span class="c-f">checkDoors</span>(); <span class="c-c">// he opens it himself</span>
-}</pre>
-      <p style="margin-top:14px">And the protractor arc that places the ten doors:</p>
-      <pre class="code"><span class="c-k">const</span> t = i / (DOORS.length - <span class="c-n">1</span>); <span class="c-c">// 0 → 1 across the hall</span>
+      <p>Introduction to Web Development. The snippet below is from this very site&rsquo;s own code — the protractor arc that places the ten doors (app.js, layout()).</p>
+      <pre class="code"><span class="c-k">const</span> t = i / <span class="c-n">9</span>; <span class="c-c">// 0 → 1 across the hall</span>
 <span class="c-k">const</span> edge = Math.<span class="c-f">pow</span>(<span class="c-n">2</span> * t - <span class="c-n">1</span>, <span class="c-n">2</span>); <span class="c-c">// 0 middle, 1 at the ends</span>
 <span class="c-k">const</span> scale = <span class="c-n">1</span> - <span class="c-n">0.22</span> * edge; <span class="c-c">// middle doors biggest</span></pre>
+      <p style="margin-top:14px">An earlier version of this panel also showed a dragMan snippet and claimed both snippets were from this site&rsquo;s code. dragMan does not exist in the current app.js, so it is not shown here.</p>
     </div>
   </div>
   <div class="room-man"></div>
@@ -347,7 +362,7 @@ ORDER BY grade;</pre>
   <div class="room-tag">~/internship</div>
   <div class="room-body">
     <div class="room-card" style="background:rgba(24,22,16,.86)">
-      <h2><span class="path">~/internship</span>Summer 2027 — Build a Role Fit</h2>
+      <h2><span class="path">~/internship</span>Experience &amp; Opportunities</h2>
       <p>Summer 2027 · full-time · Toronto. Pick the role you&rsquo;re hiring for and I&rsquo;ll show you exactly how I fit.</p>
       <div class="role-switch" role="tablist" aria-label="Role">
         <button class="role-btn active" data-role="support">IT Support</button>
@@ -438,16 +453,18 @@ ORDER BY grade;</pre>
   <div class="room-body">
     <div class="room-card">
       <h2><span class="path">~/playable-resume</span>Playable Resume</h2>
-      <p>Drag the stick man across the platforms and collect the four orbs — each one fills in the live Resume Snapshot below. No email, no gate.</p>
+      <p>Drag the stick man across the platforms and collect the six orbs. The full Resume Snapshot is below — no email, no gate, nothing to unlock.</p>
       <div id="gameBox"><canvas id="gameCanvas"></canvas></div>
-      <p class="game-hint">Drag the little man · or use arrow keys · <span id="gameDone">0 of 4 orbs collected.</span></p>
+      <p class="game-hint">Drag the little man · or use arrow keys · <span id="gameDone">0 of 6 orbs collected.</span></p>
       <a class="btn" href="resume.pdf" target="_blank" rel="noopener">Skip &amp; Grab PDF</a>
       <h3 style="margin-top:26px">Resume Snapshot — live</h3>
       <div class="snap">
-        <div class="snap-item" data-orb="Education"><b>Education</b><span>— collect the orb to unlock —</span></div>
-        <div class="snap-item" data-orb="Skills"><b>Skills</b><span>— collect the orb to unlock —</span></div>
-        <div class="snap-item" data-orb="Experience"><b>Experience</b><span>— collect the orb to unlock —</span></div>
-        <div class="snap-item" data-orb="Projects"><b>Projects</b><span>— collect the orb to unlock —</span></div>
+        <div class="snap-item" data-orb="Education"><b>Education</b><span>Computer Systems Technician (T141) · GPA 3.76 / 4.0 · Class of 2028</span></div>
+        <div class="snap-item" data-orb="Results"><b>Results</b><span>Fall 2026: COMM 2000 A+ · COMP 1234 A · COMP 1151 A− · COMP 1236 B · MATH 1162 A · COMP 1238 A</span></div>
+        <div class="snap-item" data-orb="Experience"><b>Experience</b><span>Welcome Desk Student Ambassador · Retail Assistant, E&amp;C Luxe (Apr–Dec 2025) · Procurement Apprentice, LALCE</span></div>
+        <div class="snap-item" data-orb="Projects"><b>Projects</b><span>ATLAS · CALEL AI · Hand Figure Filter · Angel Collection online shop · this portfolio</span></div>
+        <div class="snap-item" data-orb="Creator Work"><b>Creator Work</b><span>Ambassador at @seamly.art · Campus Creator · Logitech Digital Nomad setup</span></div>
+        <div class="snap-item" data-orb="Direction"><b>Direction</b><span>Summer 2027 · full-time · Toronto — IT Support · Cloud &amp; Systems · Cybersecurity · Web &amp; Full-Stack</span></div>
       </div>
       <p style="margin-top:16px"><b>Contact:</b> collinslinus16@gmail.com · github.com/collinslinus16 · @collin_b17</p>
       <a class="btn" href="resume.pdf" target="_blank" rel="noopener">Download the PDF resume</a>
@@ -465,14 +482,14 @@ ORDER BY grade;</pre>
   <div class="room-body">
     <div class="room-card">
       <h2><span class="path">~/github</span>GitHub — the Activity Wall</h2>
-      <p class="gh-total" id="ghTotal">Loading the wall…</p>
+      <p class="gh-total" id="ghTotal"></p>
       <div class="gh-grid" id="ghGrid"></div>
       <p class="gh-readout" id="ghReadout">Tap a square to see its day.</p>
       <div class="gh-legend">Less <i style="background:#ebedf0"></i><i style="background:#9be9a8"></i><i style="background:#40c463"></i><i style="background:#30a14e"></i><i style="background:#216e39"></i> More</div>
       <h3 style="margin-top:26px">Pinned repos</h3>
       <div class="repos">
         <div class="repo"><a href="https://github.com/collinslinus16/atlas-app" target="_blank" rel="noopener">atlas-app ↗</a><p>ATLAS — my local-AI project.</p><span>HTML · pushed Nov 12, 2026</span></div>
-        <div class="repo"><a href="https://github.com/collinslinus16/collin-portfolio" target="_blank" rel="noopener">collin-portfolio ↗</a><p>This portfolio — the drivable 3D world and this front page.</p><span>HTML · pushed Dec 29, 2026</span></div>
+        <div class="repo"><a href="https://github.com/collinslinus16/collin-portfolio" target="_blank" rel="noopener">collin-portfolio ↗</a><p>This portfolio — the drivable 3D world and this front page.</p><span>HTML · pushed Dec 30, 2026</span></div>
         <div class="repo"><a href="https://github.com/collinslinus16/mynotes" target="_blank" rel="noopener">mynotes ↗</a><p>My notes.</p><span>pushed Oct 15, 2026</span></div>
       </div>
     </div>

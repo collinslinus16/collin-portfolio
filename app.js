@@ -183,7 +183,6 @@ walker.addEventListener("pointerdown", (e) => {
   dragOff.y = e.clientY - (r.top + r.height);
   man.dragging = true;
   walker.classList.add("walking");
-  requestMotionPermission();
 });
 
 walker.addEventListener("pointermove", (e) => {
@@ -306,28 +305,14 @@ function closeRoom() {
 $$(".cdback").forEach((b) => b.addEventListener("click", closeRoom));
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeRoom(); });
 
-/* ================= hanging bulb: pull the string, tilts with the phone ================= */
+/* ================= hanging bulb: pull the string ================= */
+/* No gyroscope (Fix 2): the bulb never reads deviceorientation. It hangs
+   still and only swings briefly when the chain is pulled (toggleLight). */
 const bulb = $("#bulb");
 const chain = $("#bulb .chain");
 let lightsOn = true;
 let tiltTarget = 0, tiltAngle = 0, tiltVel = 0;
-let motionAsked = false;
 
-function requestMotionPermission() {
-  if (motionAsked) return;
-  motionAsked = true;
-  try {
-    if (typeof DeviceOrientationEvent !== "undefined" && DeviceOrientationEvent.requestPermission) {
-      DeviceOrientationEvent.requestPermission().catch(() => {});
-    }
-  } catch (e) {}
-}
-window.addEventListener("deviceorientation", (e) => {
-  if (e.gamma == null) return;
-  /* Same way as the phone: tilt right -> bulb goes right (CSS + rotation swings a
-     hanging bulb left, so the sign is flipped). */
-  tiltTarget = clamp(-e.gamma * 0.5, -22, 22);
-});
 (function bulbLoop() {
   /* little spring pendulum: angle chases the tilt target, settles softly */
   const k = 0.045, c = 0.86;
@@ -423,11 +408,19 @@ function initGame() {
   const box = $("#gameBox");
   const cv = $("#gameCanvas");
   const ctx = cv.getContext("2d");
+  /* Six orbs (Fix 3): Education, Results, Experience, Projects, Creator
+     Work, Direction. The snapshot text is fully visible from 0 of 6 —
+     collecting an orb only marks it done and moves the counter. */
+  const resultsLine = "Fall 2026: " + (DATA.grades
+    ? DATA.grades.fall2026.courses.map((c) => c.code + " " + c.grade).join(" · ")
+    : "COMM 2000 A+ · COMP 1234 A · COMP 1151 A− · COMP 1236 B · MATH 1162 A · COMP 1238 A");
   const orbs = [
-    { label: "Education", x: 0.2, y: 0.3, got: false, line: "Computer Systems Technician (T141) · GPA 3.76 / 4.0 · Class of 2028" },
-    { label: "Skills", x: 0.5, y: 0.22, got: false, line: "HTML · CSS · JavaScript · Python · Power BI · Git · Linux · SQL" },
-    { label: "Experience", x: 0.8, y: 0.32, got: false, line: "Welcome Desk Student Ambassador · Retail Assistant, E&C Luxe (Apr–Dec 2025) · Procurement Apprentice, LALCE" },
-    { label: "Projects", x: 0.5, y: 0.66, got: false, line: "ATLAS · CALEL AI · Hand Figure Filter · Angel Collection online shop · this portfolio" },
+    { label: "Education", x: 0.15, y: 0.3, got: false, line: "Computer Systems Technician (T141) · GPA 3.76 / 4.0 · Class of 2028" },
+    { label: "Results", x: 0.38, y: 0.2, got: false, line: resultsLine },
+    { label: "Experience", x: 0.62, y: 0.3, got: false, line: "Welcome Desk Student Ambassador · Retail Assistant, E&C Luxe (Apr–Dec 2025) · Procurement Apprentice, LALCE" },
+    { label: "Projects", x: 0.85, y: 0.22, got: false, line: "ATLAS · CALEL AI · Hand Figure Filter · Angel Collection online shop · this portfolio" },
+    { label: "Creator Work", x: 0.3, y: 0.62, got: false, line: "Ambassador at @seamly.art · Campus Creator · Logitech Digital Nomad setup" },
+    { label: "Direction", x: 0.7, y: 0.66, got: false, line: "Summer 2027 · full-time · Toronto — IT Support · Cloud & Systems · Cybersecurity · Web & Full-Stack" },
   ];
   /* Restore the snapshot from a previous visit (LocalStorage). */
   const savedOrbs = loadProgress().orbs || [];
@@ -916,6 +909,17 @@ function init() {
     rT = setTimeout(() => { layout(); positionDarkness(); }, 120);
   });
   window.addEventListener("orientationchange", () => setTimeout(layout, 250));
+  /* Plain fallback row (Fix 1): Experience opens the Experience panel
+     through the existing openRoom path — no WebGL or dragging needed. */
+  const fbExp = $("#fallbackExperience");
+  if (fbExp) fbExp.addEventListener("click", (e) => { e.preventDefault(); openRoom("internship"); });
+  /* First-paint watchdog: if the 3D hall module never reports in (it
+     failed to load entirely, so bail() never ran), show the flat CSS
+     hall instead of leaving "Entering the hall" up forever. */
+  setTimeout(() => {
+    const el = document.documentElement;
+    if (!el.classList.contains("hall3d") && !el.classList.contains("csshall")) el.classList.add("csshall");
+  }, 15000);
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
 else init();

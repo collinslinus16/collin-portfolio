@@ -351,6 +351,29 @@ table.grades td.g{font:700 16px var(--mono);color:#ffd479}
 .gh-cell{cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.28)}
 .gh-cell:hover{outline:2px solid #fff}
 
+/* ---------- first paint: loading line only, then one hall or the other ---------- */
+/* The flat CSS hall (wall, road, arc, walker, bulb, intro, pills) stays
+   hidden until WebGL fails and the fallback hall is shown (html.csshall).
+   The 3D hall shows its own intro/pills over the canvas (html.hall3d).
+   This block sits before the hall3d rules below, so those win any tie. */
+.wall, #roadSvg, #arc, #walker, #bulb, .intro, .pills { display: none; }
+html.csshall .wall, html.csshall #roadSvg, html.csshall #arc,
+html.csshall #walker, html.csshall #bulb, html.csshall .intro { display: block; }
+html.csshall .pills { display: flex; }
+html.hall3d .intro { display: block; }
+html.hall3d .pills { display: flex; }
+#hallLoading{position:absolute;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;
+  background:var(--wall);font:600 15px/1.4 var(--mono);color:#5c564a;letter-spacing:.02em}
+html.hall3d #hallLoading, html.csshall #hallLoading{display:none}
+
+/* Plain recruiter fallback row: one quiet text line under the world,
+   always visible — Email · PDF · Experience. Not a second design. */
+#fallbackRow{position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:70;
+  font:600 12px/1.4 var(--mono);color:#6b655a;letter-spacing:.02em;white-space:nowrap}
+#fallbackRow a{color:#3d3a33;text-decoration:underline;text-underline-offset:2px}
+#fallbackRow a:hover{color:#17150f}
+@media (max-width:700px){ #fallbackRow{bottom:56px} }
+
 /* ---------- real 3D hall (Three.js) ---------- */
 /* The canvas sits behind the intro/pills and fades in over the CSS hall.
    When the 3D hall is live, the CSS hall pieces hide and the canvas runs. */
@@ -374,3 +397,20 @@ html.hall3d .intro,html.hall3d .pills{pointer-events:auto}
   background:rgba(18,16,12,.9);color:#f4f1e8;border-radius:12px;padding:18px 22px;
   font:500 15px/1.5 var(--sans);text-align:center}
 #world3dNote a{color:#9be9a8}
+
+/* ---------- Coursework 3D room (Step 4): in-room back button + bench card ---------- */
+/* Same quiet button as #world3dBack, shown only while the Coursework room
+   is open. The bench card reuses .room-card, so it reads like the panels. */
+#cwBack{position:fixed;left:22px;bottom:22px;z-index:210;display:none;background:#17150f;color:#9be9a8;
+  border:1px solid #3a3a34;padding:11px 18px;border-radius:9px;font:700 15px/1 var(--mono);
+  box-shadow:0 8px 20px rgba(0,0,0,.5);cursor:pointer}
+#cwBack.show{display:block}
+#cwBack:hover{border-color:#9be9a8}
+#cwPanel{position:fixed;inset:0;z-index:220;display:none;align-items:center;justify-content:center;
+  padding:20px;background:rgba(11,10,8,.72);overflow-y:auto;-webkit-overflow-scrolling:touch}
+#cwPanel.open{display:flex}
+#cwPanel .cw-card{margin:0;width:100%;max-width:680px;max-height:calc(100vh - 40px);overflow-y:auto}
+#cwPanel .cw-card h2{margin-bottom:4px}
+#cwClose{margin-top:20px;background:transparent;color:#9be9a8;border:1px solid rgba(155,233,168,.5);
+  padding:11px 18px;border-radius:9px;font:700 15px/1 var(--mono);cursor:pointer}
+#cwClose:hover{border-color:#9be9a8}

@@ -78,6 +78,7 @@ const state = {
   man: null, manParts: {}, manBase: {}, manPos: new THREE.Vector3(-1.3, 0, -1.0),
   manTarget: new THREE.Vector3(-1.3, 0, -1.0),
   manDragging: false, walkPhase: 0, walkSpeed: 0,
+  floorDrag: false, /* pointer is dragging on the floor (click-to-walk) */
   lampPivot: null, lampLight: null, filament: null, chainMeshes: [],
   chainBaseY: [], chainDrag: null, lightsOn: true,
   tiltTarget: new THREE.Vector2(0, 0), tiltCur: new THREE.Vector2(0, 0),
@@ -90,10 +91,25 @@ const state = {
   roomPoll: null, lastRoomKey: null,
   isPortrait: false,
   camX: CAMX_MIN, camDir: 1, panTarget: null, panHold: false,
-  edgePan: 0, lastPointer: null, suppressDoorKey: null, walking: false,
+  suppressDoorKey: null, walking: false,
   chips: [], /* {key, el} */
   chipOverlap: false, plaqueFontSizes: {},
+  /* Overlay throttle (Fix 2): chip positions are re-projected only when
+     the nearest door changes, the man moves > 5 cm, the camera moves
+     > 1 cm, a camera animation runs, or _overlaysDirty is set. */
+  _chipNearest: null, _chipManX: 0, _chipManZ: 0, _chipCamX: 0,
+  _overlaysDirty: true, _chipInit: false,
   hdriLoaded: false,
+  /* Coursework 3D room (Step 4): a real room behind the Coursework door.
+     cwOpen = the visitor is inside it; lastRoomKey is 'coursework' while
+     inside so every hall guard (keys, pointer, camera follow, door checks)
+     stays off. The room is built once, lazily, on first entry. */
+  cwOpen: false, cwEntered: false, cwRoom: null, cwDoor: null,
+  cwBenches: [], /* {key, hitMeshes:[...]} */
+  cwBenchHitMeshes: [],
+  cwGrades: null, cwGradesReady: false,
+  cwSQLCanvas: null, cwSQLTex: null,
+  cwPanelOpen: false,
 };
 
 function bail(msg, err) {
@@ -104,6 +120,10 @@ function bail(msg, err) {
     if (gl) gl.innerHTML = '';
   }
   document.documentElement.classList.remove('hall3d');
+  /* Show the flat CSS hall (and hide "Entering the hall"). bail() runs
+     only when WebGL throws — the CSS hall is a designed fallback, never
+     the first paint. */
+  document.documentElement.classList.add('csshall');
 }
 
 /* ---------------- texture helpers ---------------- */
@@ -192,7 +212,9 @@ async function init() {
     renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   } catch (e) { bail('no WebGL', e); return; }
   state.renderer = renderer;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  /* Pixel-ratio cap (Fix 2): 1.5 on touch devices or narrow screens, 2 elsewhere. */
+  const smallScreen = ('ontouchstart' in window) || window.innerWidth < 800;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, smallScreen ? 1.5 : 2));
   renderer.setSize(glEl.clientWidth || window.innerWidth, glEl.clientHeight || window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -277,10 +299,29 @@ async function init() {
   bindInteraction();
   startRoomPoll();
 
+  /* Coursework room (Step 4): fetch the grades once, up front, so the
+     SQL bench renders its table from data/grades.json at runtime. If the
+     fetch fails the bench falls back to the same values (CW_SQL_FALLBACK)
+     and says so on its screen and in its bench card. */
+  fetch('data/grades.json').then((r) => r.json()).then((g) => {
+    state.cwGrades = g; state.cwGradesReady = true; refreshCWSQL();
+  }).catch((e) => console.warn('[hall3d] coursework grades fetch failed, using fallback values', e));
+  /* Coursework room buttons: back to the hall, and close a bench card. */
+  const cwBackBtn = $('#cwBack');
+  if (cwBackBtn) cwBackBtn.addEventListener('click', () => exitCourseworkRoom());
+  const cwCloseBtn = $('#cwClose');
+  if (cwCloseBtn) cwCloseBtn.addEventListener('click', () => closeCWPanel());
+
   window.addEventListener('resize', () => layoutCamera(false));
   window.addEventListener('orientationchange', () => setTimeout(() => layoutCamera(false), 250));
 
   state.ready = true;
+  /* Draw the first real frame before the fade-in, so the canvas is never
+     shown blank. The csshall class is removed here too, in case the
+     first-paint watchdog showed the CSS hall while the 3D hall was
+     still loading. */
+  renderer.render(state.scene, state.camera);
+  document.documentElement.classList.remove('csshall');
   document.documentElement.classList.add('hall3d');
   renderer.setAnimationLoop(tick);
   window.__hall3d = state;
@@ -691,6 +732,13 @@ function buildRoadMarkings() {
   state.scene.add(dash);
 }
 
+/* One-line HTML chip labels (Fix 3) — the 3D door plaques keep full names. */
+const CHIP_LABELS = {
+  journey: 'Journey', '3d': '3D', ai: 'AI', coursework: 'Coursework',
+  academic: 'Academic', internship: 'Experience', contact: 'Contact',
+  resume: 'Resume', github: 'GitHub', brain: 'Brain',
+};
+
 /* ---------------- mobile overlays: label chips + more-doors hints ---------------- */
 function buildOverlays() {
   const doors = (window.PORTFOLIO && window.PORTFOLIO.DOORS) || FALLBACK_DOORS;
@@ -701,7 +749,7 @@ function buildOverlays() {
       const el = document.createElement('div');
       el.className = 'door-chip';
       el.dataset.key = d.key;
-      el.innerHTML = d.title;
+      el.textContent = CHIP_LABELS[d.key] || d.title.replace(/<br>/g, ' ');
       el.style.display = 'none';
       box.appendChild(el);
       state.chips.push({ key: d.key, el });
@@ -750,6 +798,33 @@ function updateOverlays() {
   const hintL = $('#hintLeft'), hintR = $('#hintRight');
   const pull = $('#pullHint');
   if (!chipsBox) return;
+  /* Inside the Coursework room the hall chips/hints mean nothing — the
+     room has its own back button and bench plaques. Hide them all. */
+  if (state.cwOpen) {
+    chipsBox.style.display = 'none';
+    if (hintL) hintL.hidden = true;
+    if (hintR) hintR.hidden = true;
+    if (pull) pull.hidden = true;
+    return;
+  }
+  /* Throttle (Fix 2): chip positions are re-projected only when the
+     nearest door changes, the man has moved more than 5 cm, the camera
+     has moved more than 1 cm, a camera animation is running, or a
+     resize/orientation/room change dirtied them — never every frame.
+     The per-frame getBoundingClientRect() calls were the phone flash. */
+  const nearestGate = nearestDoor();
+  const nearestGateKey = nearestGate ? nearestGate.key : null;
+  const manMoved = Math.hypot(state.manPos.x - state._chipManX, state.manPos.z - state._chipManZ);
+  const camMoved = Math.abs(state.camX - state._chipCamX);
+  if (!state._overlaysDirty && !state.camAnim && state._chipInit &&
+      nearestGateKey === state._chipNearest && manMoved < 0.05 && camMoved < 0.01) {
+    return;
+  }
+  state._overlaysDirty = false;
+  state._chipInit = true;
+  state._chipNearest = nearestGateKey;
+  state._chipManX = state.manPos.x; state._chipManZ = state.manPos.z;
+  state._chipCamX = state.camX;
   const vw = window.innerWidth, vh = window.innerHeight;
   /* Label chips: portrait only, repositioned every frame the camera moves,
      hidden when the door leaves the frame. */
@@ -840,6 +915,7 @@ function layoutCamera(initial) {
   const w = window.innerWidth, h = window.innerHeight;
   const portrait = h > w * 1.05;
   state.isPortrait = portrait;
+  state._overlaysDirty = true; /* projections change on resize/orientation */
   const cam = state.camera;
   cam.aspect = w / h;
   cam.fov = portrait ? MOB_FOV : DESK_FOV;
@@ -849,31 +925,20 @@ function layoutCamera(initial) {
     if (portrait) {
       if (!state.panHold) state.camX = followCamX();
       applyMobileCamera();
-    } else {
+    } else if (initial) {
       cam.position.copy(CAM_HOME);
       state.camLook = new THREE.Vector3().copy(CAM_LOOK);
       cam.lookAt(state.camLook);
     }
+    /* Non-initial desktop: the tick follow owns the camera — do not snap
+       it back to CAM_HOME on resize (Fix 2). */
   }
 }
 
-/* ---------------- interaction: drag the man, pull the chain, tilt ---------------- */
-let motionAsked = false;
-function requestMotionPermission() {
-  if (motionAsked) return;
-  motionAsked = true;
-  try {
-    if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
-      DeviceOrientationEvent.requestPermission().catch(() => {});
-    }
-  } catch (e) {}
-}
-window.addEventListener('deviceorientation', (e) => {
-  if (e.gamma == null) return;
-  /* Same way as the phone: tilt right (gamma +) -> bulb goes right. */
-  state.tiltTarget.x = clamp(e.gamma * 0.004, -0.35, 0.35);
-  if (e.beta != null) state.tiltTarget.y = clamp((e.beta - 45) * 0.002, -0.2, 0.2);
-});
+/* ---------------- interaction: drag the man, pull the chain ---------------- */
+/* No gyroscope (Fix 2): no deviceorientation handling anywhere — the lamp
+   never reads the gyroscope. It hangs still and only swings briefly when
+   the chain is pulled (toggleLight's kick into the pendulum spring). */
 
 function toggleLight() {
   state.lightsOn = !state.lightsOn;
@@ -917,9 +982,93 @@ function bindInteraction() {
     return ray.ray.intersectPlane(floorPlane, hitPoint) ? hitPoint : null;
   }
 
+  /* Point the man at a floor position and have him walk there on his own
+     (Fix 2). If the pointer is near a door on screen, walk to that door's
+     approach point (just in front of it) instead of the raw floor point:
+     the floor raycast of a door's screen position lands behind the wall
+     and can sit closer to a neighbouring door than to the door the
+     visitor aimed at (doors are only ~1.44 apart), so dragging to the
+     3D door used to open the Journey door instead. Snap to the nearest
+     door within range. useDragOff keeps the man's grab offset while he
+     is dragged himself; a floor click/drag uses the raw point. */
+  function setWalkTarget(e, useDragOff) {
+    const p = floorPoint(e);
+    if (!p) return;
+    if (state.cwOpen) {
+      /* Inside the Coursework room: no door snap (the hall doors are
+         behind the wall) — clamp the target to the room floor, in
+         room-local coords, and walk there. */
+      const tx = p.x + (useDragOff ? state.dragOff.x : 0);
+      const tz = p.z + (useDragOff ? state.dragOff.z : 0);
+      const local = state.cwRoom.group.worldToLocal(new THREE.Vector3(tx, 0, tz));
+      local.x = clamp(local.x, -3.1, 3.1);
+      local.z = clamp(local.z, 0.2, 4.95);
+      const wpt = state.cwRoom.group.localToWorld(local);
+      state.manTarget.set(wpt.x, 0, wpt.z);
+      state.walking = true;
+      unlockCheck();
+      return;
+    }
+    const rect = state.renderer.domElement.getBoundingClientRect();
+    const snapR = Math.max(30, rect.width * 0.06);
+    let snapDoor = null, snapD = snapR;
+    for (const d of state.doors) {
+      const sp = state.screenPos(d.pos.x, 1.2, d.pos.z);
+      if (sp.behind) continue;
+      const dd = Math.hypot(sp.x - e.clientX, sp.y - e.clientY);
+      if (dd < snapD) { snapD = dd; snapDoor = d; }
+    }
+    if (snapDoor) {
+      const n = new THREE.Vector3(-Math.sin(snapDoor.angle), 0, Math.cos(snapDoor.angle));
+      const ap = snapDoor.pos.clone().addScaledVector(n, 1.0);
+      state.manTarget.set(clamp(ap.x, -7, 7), 0, clamp(ap.z, MAN_Z_MIN, 6));
+    } else {
+      const ox = useDragOff ? state.dragOff.x : 0;
+      const oz = useDragOff ? state.dragOff.z : 0;
+      state.manTarget.set(
+        clamp(p.x + ox, -7, 7), 0,
+        clamp(p.z + oz, MAN_Z_MIN, 6));
+    }
+    state.walking = true;
+    unlockCheck();
+  }
+
+  /* Pointer down inside the Coursework room: a tap on a workstation
+     opens its bench card; a tap on the man drags him; anything else on
+     the floor walks him there. The hall's chain and door logic never
+     run in here. */
+  function cwPointerDown(e) {
+    if (state.cwPanelOpen) return;
+    state.panHold = false;
+    state.panTarget = null;
+    state.walking = false;
+    setNDC(e);
+    ray.setFromCamera(ndc, state.camera);
+    const hits = ray.intersectObjects(state.cwBenchHitMeshes, false);
+    if (hits.length) {
+      openCWPanel(hits[0].object.userData.benchKey);
+      return;
+    }
+    manHit.position.copy(state.manPos); manHit.position.y = 0.8;
+    if (ray.intersectObject(manHit, false).length ||
+        ray.intersectObject(state.man, true).length) {
+      state.manDragging = true;
+      el.setPointerCapture(e.pointerId);
+      const p = floorPoint(e);
+      if (p) state.dragOff.set(state.manPos.x - p.x, 0, state.manPos.z - p.z);
+      return;
+    }
+    el.setPointerCapture(e.pointerId);
+    state.floorDrag = true;
+    setWalkTarget(e, false);
+  }
+
   el.addEventListener('pointerdown', (e) => {
-    if (state.opening || state.worldOpen || state.lastRoomKey) return;
-    requestMotionPermission();
+    if (state.opening || state.worldOpen) return;
+    /* Coursework room: bench taps, man drags and floor walks are all
+       handled by cwPointerDown — the hall door logic below never runs. */
+    if (state.cwOpen) { cwPointerDown(e); return; }
+    if (state.lastRoomKey) return;
     state.panHold = false;
     state.panTarget = null;
     state.walking = false;
@@ -937,11 +1086,16 @@ function bindInteraction() {
       el.setPointerCapture(e.pointerId);
       const p = floorPoint(e);
       if (p) state.dragOff.set(state.manPos.x - p.x, 0, state.manPos.z - p.z);
+      return;
     }
+    /* Click / tap on the floor (Fix 2): he walks there on his own.
+       A drag on the floor keeps retargeting him (pointermove below). */
+    el.setPointerCapture(e.pointerId);
+    state.floorDrag = true;
+    setWalkTarget(e, false);
   });
 
   el.addEventListener('pointermove', (e) => {
-    state.lastPointer = { x: e.clientX, y: e.clientY };
     if (state.chainDrag) {
       const dy = clamp(e.clientY - state.chainDrag.startY, 0, 52);
       if (dy > 34) state.chainDrag.pulled = true;
@@ -949,34 +1103,8 @@ function bindInteraction() {
       state.chainMeshes.forEach((m, i) => { m.position.y = state.chainBaseY[i] - k; });
       return;
     }
-    if (!state.manDragging) return;
-    const p = floorPoint(e);
-    if (!p) return;
-    /* If the pointer is near a door on screen, walk to that door's approach
-       point (just in front of it) instead of the raw floor point. The floor
-       raycast of a door's screen position lands behind the wall and can sit
-       closer to a neighbouring door than to the door the visitor aimed at
-       (doors are only ~1.44 apart), so dragging to the 3D door used to open
-       the Journey door instead. Snap to the nearest door within range. */
-    const rect = state.renderer.domElement.getBoundingClientRect();
-    const snapR = Math.max(30, rect.width * 0.06);
-    let snapDoor = null, snapD = snapR;
-    for (const d of state.doors) {
-      const sp = state.screenPos(d.pos.x, 1.2, d.pos.z);
-      if (sp.behind) continue;
-      const dd = Math.hypot(sp.x - e.clientX, sp.y - e.clientY);
-      if (dd < snapD) { snapD = dd; snapDoor = d; }
-    }
-    if (snapDoor) {
-      const n = new THREE.Vector3(-Math.sin(snapDoor.angle), 0, Math.cos(snapDoor.angle));
-      const ap = snapDoor.pos.clone().addScaledVector(n, 1.0);
-      state.manTarget.set(clamp(ap.x, -7, 7), 0, clamp(ap.z, MAN_Z_MIN, 6));
-    } else {
-      state.manTarget.set(
-        clamp(p.x + state.dragOff.x, -7, 7), 0,
-        clamp(p.z + state.dragOff.z, MAN_Z_MIN, 6));
-    }
-    unlockCheck();
+    if (state.manDragging) { setWalkTarget(e, true); return; }
+    if (state.floorDrag) setWalkTarget(e, false);
     /* Do NOT check doors mid-drag: dragging the man past a door to reach
        its neighbour must not open the door he passes (the doors are only
        ~1.44 apart and the trigger radius is 1.2). A door opens on drop
@@ -991,9 +1119,14 @@ function bindInteraction() {
       if (pulled) toggleLight();
       return;
     }
+    if (state.floorDrag) {
+      /* He keeps walking to the last target on his own (tick's walking
+         branch stops him on arrival, then the dwell opens the door). */
+      state.floorDrag = false;
+      return;
+    }
     if (!state.manDragging) return;
     state.manDragging = false;
-    state.edgePan = 0;
     checkDoors(true);
   }
   el.addEventListener('pointerup', endDrag);
@@ -1004,6 +1137,38 @@ function bindInteraction() {
     if (!state.worldOpen) return;
     const d = state.doors.find((x) => x.key === '3d');
     if (d) returnToHall(d, true);
+  });
+
+  /* Keyboard walk (Fix 2): WASD / arrow keys move the man; the camera
+     follows behind him (tick's desktop follow / mobile follow). Ignored
+     while a room, the world, or a door animation owns the screen — so
+     the resume game's own arrow keys keep working untouched inside its
+     room, and the terminal input is never stolen. */
+  state.keys = {};
+  const HALL_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D'];
+  function hallKeysLive() {
+    /* Inside the Coursework room the same keys walk the man around the
+       room (tick's room branch) — unless a bench card is open. */
+    if (state.cwOpen) return !state.cwPanelOpen;
+    if (state.opening || state.worldOpen || state.lastRoomKey) return false;
+    if (window.PORTFOLIO && window.PORTFOLIO.isRoomOpen && window.PORTFOLIO.isRoomOpen()) return false;
+    return true;
+  }
+  window.addEventListener('keydown', (e) => {
+    if (!HALL_KEYS.includes(e.key)) return;
+    if (!hallKeysLive()) return;
+    state.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = true;
+    e.preventDefault();
+  });
+  window.addEventListener('keyup', (e) => {
+    if (!HALL_KEYS.includes(e.key)) return;
+    state.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false;
+  });
+  /* Escape closes an open bench card inside the Coursework room. (The
+     hall's own Escape handler in app.js closes .room panels; it is a
+     no-op while the 3D room is open.) */
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && state.cwPanelOpen) { closeCWPanel(); e.preventDefault(); }
   });
 }
 
@@ -1072,6 +1237,20 @@ function openDoor(d) {
       const beyond = d.pos.clone().addScaledVector(normal, -1.4); beyond.y = 1.6;
       const farLook = d.pos.clone().addScaledVector(normal, -6); farLook.y = 1.2;
       animateCamera(beyond, farLook, 0.8, () => enterWorld(d));
+    } else if (d.key === 'coursework') {
+      /* Coursework (Step 4): a real 3D room, not the .room panel. Build
+         it on first entry (Three.js primitives + already-loaded textures
+         only), walk the man in through the doorway, then hand over to
+         the in-room camera. PORTFOLIO.openRoom is never called for this
+         door — the .room panel stays only as the no-WebGL fallback. */
+      if (!state.cwRoom) buildCourseworkRoom();
+      state.cwRoom.group.updateMatrixWorld(true);
+      const inside = state.cwRoom.group.localToWorld(new THREE.Vector3(0, 0, 1.4));
+      state.manTarget.set(inside.x, 0, inside.z);
+      state.walking = true;
+      const camPos = state.cwRoom.group.localToWorld(new THREE.Vector3(0, 2.3, 0.9));
+      const camLook = state.cwRoom.group.localToWorld(new THREE.Vector3(0, 1.05, 4.6));
+      animateCamera(camPos, camLook, 0.8, () => enterCourseworkRoom(d));
     } else {
       if (window.PORTFOLIO && window.PORTFOLIO.openRoom) {
         state.lastRoomKey = d.key;
@@ -1126,6 +1305,464 @@ function returnToHall(d, fromWorld) {
   } else {
     animateCamera(CAM_HOME, CAM_LOOK, 0.9);
   }
+}
+
+/* ---------------- Coursework 3D room (Step 4) ---------------- */
+/* A real room behind the Coursework door, built from Three.js primitives
+   plus the already-loaded PBR texture sets — no new binary assets. The
+   room group sits at the door, rotated so local +z points away from the
+   hall, into the room. Room-local coords: x ±3.75, z 0 (doorway) to 5.5
+   (back wall), floor y 0, ceiling y 3.4. There is deliberately NO front
+   wall: the hall's own curved wall (DoubleSide) closes the room on that
+   side, and a flat front wall would jut through the curved hall wall.
+   Two jamb boxes + a lintel mask the seam around the doorway. */
+
+const CW = { w: 7.5, d: 5.5, h: 3.4, doorW: 1.3, doorH: 2.3 };
+
+/* SQL bench data: the 5 Fall 2026 rows with a grade starting 'A', in the
+   panel's order (A+ first, then A, then A−; JSON order inside a grade).
+   These fallback values are exactly the data/grades.json values; they are
+   used only until the runtime fetch resolves, and refreshCWSQL() redraws
+   the screen from the fetched JSON the moment it lands. */
+const CW_SQL_FALLBACK = [
+  { code: 'COMM 2000', grade: 'A+' },
+  { code: 'COMP 1234', grade: 'A' },
+  { code: 'MATH 1162', grade: 'A' },
+  { code: 'COMP 1238', grade: 'A' },
+  { code: 'COMP 1151', grade: 'A−' },
+];
+function cwSQLRows() {
+  const g = state.cwGrades;
+  if (!g || !g.fall2026 || !Array.isArray(g.fall2026.courses)) return CW_SQL_FALLBACK;
+  const rank = { 'A+': 0, 'A': 1, 'A−': 2 };
+  return g.fall2026.courses
+    .filter((c) => typeof c.grade === 'string' && c.grade.charAt(0) === 'A')
+    .map((c) => ({ code: c.code, grade: c.grade }))
+    .sort((a, b) => (rank[a.grade] === undefined ? 9 : rank[a.grade]) -
+                    (rank[b.grade] === undefined ? 9 : rank[b.grade]));
+}
+
+/* ---- bench screen canvases (1024 x 640, one per workstation) ---- */
+function cwMakeCanvas() {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 640;
+  return c;
+}
+function cwScreenTexture(canvas) {
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+function drawCWNetScreen(g, W, H) {
+  g.fillStyle = '#101a12'; g.fillRect(0, 0, W, H);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#9be9a8'; g.font = '700 40px ui-monospace, monospace';
+  g.fillText('NETWORKS — mini topology', W / 2, 52);
+  /* Same nodes and links as the panel's inline SVG topology. */
+  g.strokeStyle = '#9be9a8'; g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(512, 152); g.lineTo(512, 208);   /* Internet -> Router */
+  g.moveTo(512, 264); g.lineTo(160, 348);   /* Router -> PC 1 */
+  g.moveTo(512, 264); g.lineTo(512, 348);   /* Router -> PC 2 */
+  g.moveTo(512, 264); g.lineTo(864, 348);   /* Router -> Switch */
+  g.moveTo(864, 404); g.lineTo(864, 448);   /* Switch -> Printer */
+  g.stroke();
+  const box = (x, y, w, h, label) => {
+    g.fillStyle = '#2c4632'; g.fillRect(x, y, w, h);
+    g.strokeStyle = '#9be9a8'; g.lineWidth = 3; g.strokeRect(x, y, w, h);
+    g.fillStyle = '#f4f1e8'; g.font = '700 30px ui-monospace, monospace';
+    g.fillText(label, x + w / 2, y + h / 2 + 2);
+  };
+  box(412, 96, 200, 56, 'Internet');
+  box(412, 208, 200, 56, 'Router');
+  box(70, 348, 180, 56, 'PC 1');
+  box(422, 348, 180, 56, 'PC 2');
+  box(774, 348, 180, 56, 'Switch');
+  box(774, 448, 180, 56, 'Printer');
+  g.fillStyle = '#e6e1d3'; g.font = '400 25px ui-monospace, monospace';
+  g.fillText('Router, switch, two workstations and a printer —', W / 2, 556);
+  g.fillText("the shape of every small network I've built in the lab.", W / 2, 588);
+  g.fillStyle = '#8a8371'; g.font = '400 22px ui-monospace, monospace';
+  g.fillText('Diagram only — no live network data behind this bench.', W / 2, 622);
+}
+function drawCWLinuxScreen(g, W, H) {
+  g.fillStyle = '#0d120d'; g.fillRect(0, 0, W, H);
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  g.fillStyle = '#9be9a8'; g.font = '700 38px ui-monospace, monospace';
+  g.fillText('LINUX — try the terminal', 48, 62);
+  const PROMPT = 'collin@portfolio:~$ ';
+  const mono = (s) => '400 28px ui-monospace, monospace';
+  let y = 132;
+  const cmdLine = (cmd) => {
+    g.font = mono();
+    g.fillStyle = '#9be9a8';
+    g.fillText(PROMPT, 48, y);
+    const pw = g.measureText(PROMPT).width;
+    g.fillStyle = '#e6e1d3';
+    g.fillText(cmd, 48 + pw, y);
+    y += 44;
+  };
+  const outLine = (text, color) => {
+    g.font = mono();
+    g.fillStyle = color || '#9be9a8';
+    g.fillText(text, 48, y);
+    y += 44;
+  };
+  /* The panel's 4 canned commands, with their exact canned outputs. */
+  cmdLine('ls');
+  outLine('atlas  calel-ai  hand-filter  portfolio  shop');
+  cmdLine('whoami');
+  outLine('collin');
+  cmdLine('cat skills.txt');
+  outLine('HTML  CSS  JavaScript  Python  Power BI');
+  outLine('Git  Linux  SQL');
+  cmdLine('pwd');
+  outLine('/home/collin');
+  g.fillStyle = '#8a8371'; g.font = '400 24px ui-monospace, monospace';
+  g.fillText('JavaScript simulation with canned commands — not a real shell.', 48, H - 32);
+}
+function drawCWSqlScreen(g, W, H) {
+  g.fillStyle = '#0d120d'; g.fillRect(0, 0, W, H);
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  g.fillStyle = '#9be9a8'; g.font = '700 38px ui-monospace, monospace';
+  g.fillText('COMP 1238 — SQL preview', 48, 62);
+  g.fillStyle = '#e6e1d3'; g.font = '400 30px ui-monospace, monospace';
+  const q = ['SELECT course, grade', 'FROM fall_2026', "WHERE grade >= 'A'", 'ORDER BY grade;'];
+  q.forEach((line, i) => g.fillText(line, 48, 122 + i * 40));
+  let y = 122 + 3 * 40 + 40;
+  g.fillStyle = '#9be9a8'; g.font = '700 28px ui-monospace, monospace';
+  g.fillText('COURSE', 48, y); g.fillText('GRADE', 560, y);
+  y += 12;
+  g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(48, y); g.lineTo(W - 48, y); g.stroke();
+  y += 42;
+  g.font = '400 30px ui-monospace, monospace';
+  cwSQLRows().forEach((r) => {
+    g.fillStyle = '#e6e1d3'; g.fillText(r.code, 48, y);
+    g.fillStyle = '#ffd479'; g.fillText(r.grade, 560, y);
+    y += 42;
+  });
+  g.fillStyle = '#8a8371'; g.font = '400 24px ui-monospace, monospace';
+  g.fillText(state.cwGradesReady
+    ? 'Rendered live from data/grades.json.'
+    : 'Same values as data/grades.json (live file not loaded yet).', 48, H - 32);
+}
+function drawCWWebScreen(g, W, H) {
+  g.fillStyle = '#0d120d'; g.fillRect(0, 0, W, H);
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  g.fillStyle = '#9be9a8'; g.font = '700 38px ui-monospace, monospace';
+  g.fillText('COMP 1234 — live code', 48, 62);
+  /* The real app.js layout() lines, verified against current app.js. */
+  g.font = '400 27px ui-monospace, monospace';
+  let y = 140;
+  const line = (text, color) => {
+    g.fillStyle = color || '#e6e1d3';
+    g.fillText(text, 48, y);
+    y += 46;
+  };
+  line('// app.js — layout()', '#8a8371');
+  line('const t = i / 9;                    // 0 → 1 across the hall');
+  line('const edge = Math.pow(2 * t - 1, 2); // 0 middle, 1 at the ends');
+  line('const scale = 1 - 0.22 * edge;      // middle doors biggest');
+  y += 30;
+  g.fillStyle = '#9be9a8'; g.font = '400 25px ui-monospace, monospace';
+  g.fillText("From this site's own code — app.js layout().", 48, y);
+  y += 40;
+  g.fillStyle = '#8a8371'; g.font = '400 22px ui-monospace, monospace';
+  g.fillText('The dragMan snippet from the old panel is not in the', 48, y);
+  y += 32;
+  g.fillText('current code, so it is not shown here.', 48, y);
+}
+function cwLabelTexture(text) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#f8f5ee'; g.fillRect(0, 0, 512, 128);
+  g.strokeStyle = '#b9b2a2'; g.lineWidth = 6; g.strokeRect(8, 8, 496, 112);
+  g.fillStyle = '#2a2620'; g.font = '700 54px system-ui, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, 256, 66);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+/* Redraw the SQL bench screen from the fetched JSON (called when the
+   runtime fetch resolves — usually long before the first entry). */
+function refreshCWSQL() {
+  if (!state.cwSQLCanvas) return;
+  drawCWSqlScreen(state.cwSQLCanvas.getContext('2d'), 1024, 640);
+  if (state.cwSQLTex) state.cwSQLTex.needsUpdate = true;
+}
+
+/* One workstation: table, monitor with a live canvas screen, keyboard,
+   and a label plaque above. Primitive-built; the screen is the content. */
+function buildCWBench(key, label, screenCanvas) {
+  const bench = new THREE.Group();
+  const wood = new THREE.MeshStandardMaterial({ color: 0x6b4e2e, roughness: 0.6 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x3a2f24, roughness: 0.8 });
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.08, 0.8), wood);
+  top.position.set(0, 0.95, 0);
+  top.castShadow = true; top.receiveShadow = true;
+  bench.add(top);
+  [[-0.85, -0.3], [0.85, -0.3], [-0.85, 0.3], [0.85, 0.3]].forEach(([x, z]) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.95, 0.08), dark);
+    leg.position.set(x, 0.475, z);
+    leg.castShadow = true;
+    bench.add(leg);
+  });
+  const stand = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.35, 0.12), dark);
+  stand.position.set(0, 1.15, -0.18);
+  bench.add(stand);
+  const screen = new THREE.Mesh(
+    new THREE.BoxGeometry(1.06, 0.66, 0.05),
+    new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.4 }));
+  screen.position.set(0, 1.5, -0.18);
+  screen.castShadow = true;
+  bench.add(screen);
+  const tex = cwScreenTexture(screenCanvas);
+  const face = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.99, 0.62),
+    new THREE.MeshBasicMaterial({ map: tex }));
+  face.position.set(0, 1.5, -0.15);
+  bench.add(face);
+  const kb = new THREE.Mesh(
+    new THREE.BoxGeometry(0.62, 0.03, 0.22),
+    new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.7 }));
+  kb.position.set(0, 1.0, 0.12);
+  bench.add(kb);
+  const plaque = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.85, 0.21),
+    new THREE.MeshStandardMaterial({ map: cwLabelTexture(label), roughness: 0.7 }));
+  plaque.position.set(0, 2.08, -0.22);
+  bench.add(plaque);
+  bench.userData.key = key;
+  return { group: bench, tex, hitMeshes: [face, screen, top] };
+}
+
+function buildCourseworkRoom() {
+  const d = state.doors.find((x) => x.key === 'coursework');
+  const room = new THREE.Group();
+  room.position.copy(d.pos);
+  room.rotation.y = Math.PI - d.angle;
+  const { plaster, fineWood } = state.texSets;
+
+  const floorMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
+  applyPBR(floorMat, fineWood, { color: 0x9a7b52, weight: 0.3, repeat: [3, 2], roughness: 0.85 });
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(CW.w, 0.1, CW.d), floorMat);
+  floor.position.set(0, -0.05, CW.d / 2);
+  floor.receiveShadow = true;
+  room.add(floor);
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 });
+  applyPBR(wallMat, plaster, { color: 0xefe8d8, weight: 0.2, repeat: [4, 2], roughness: 0.95 });
+  wallMat.side = THREE.DoubleSide;
+  const mkWall = (w, h, t, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, t), wallMat);
+    m.position.set(x, y, z);
+    m.castShadow = true; m.receiveShadow = true;
+    room.add(m);
+    return m;
+  };
+  mkWall(CW.w, CW.h, 0.15, 0, CW.h / 2, CW.d);            /* back wall */
+  mkWall(0.15, CW.h, CW.d, -CW.w / 2, CW.h / 2, CW.d / 2); /* left wall */
+  mkWall(0.15, CW.h, CW.d, CW.w / 2, CW.h / 2, CW.d / 2);  /* right wall */
+  const ceil = new THREE.Mesh(
+    new THREE.BoxGeometry(CW.w, 0.1, CW.d),
+    new THREE.MeshStandardMaterial({ color: 0xf8f5ef, roughness: 0.95 }));
+  ceil.position.set(0, CW.h + 0.05, CW.d / 2);
+  room.add(ceil);
+  /* Doorway seam: two jambs + a lintel where the room meets the door
+     frame. No full front wall (see the note at the top of this section). */
+  const jambMat = new THREE.MeshStandardMaterial({ color: 0xefe9db, roughness: 0.65 });
+  [-1, 1].forEach((s) => {
+    const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.15, CW.doorH, 0.12), jambMat);
+    jamb.position.set(s * (CW.doorW / 2 + 0.075), CW.doorH / 2, 0);
+    room.add(jamb);
+  });
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(CW.doorW + 0.3, CW.h - CW.doorH, 0.12), jambMat);
+  lintel.position.set(0, (CW.doorH + CW.h) / 2, 0);
+  room.add(lintel);
+  /* Exit mat on the floor by the doorway — walk onto it to leave. */
+  const mat = new THREE.Mesh(
+    new THREE.BoxGeometry(1.2, 0.02, 0.45),
+    new THREE.MeshStandardMaterial({ color: 0x2c4632, roughness: 0.9 }));
+  mat.position.set(0, 0.012, 0.55);
+  mat.receiveShadow = true;
+  room.add(mat);
+  /* Chalkboard on the back wall, between the two back benches: the
+     panel's own title and intro line, nothing invented. */
+  const boardC = document.createElement('canvas');
+  boardC.width = 1024; boardC.height = 640;
+  const bg = boardC.getContext('2d');
+  bg.fillStyle = '#22331f'; bg.fillRect(0, 0, 1024, 640);
+  bg.strokeStyle = '#8a6f4d'; bg.lineWidth = 10; bg.strokeRect(14, 14, 996, 612);
+  bg.fillStyle = '#f4f1e8'; bg.font = '700 92px system-ui, sans-serif';
+  bg.textAlign = 'center'; bg.textBaseline = 'middle';
+  bg.fillText('THE LAB DESK', 512, 250);
+  bg.fillStyle = '#cfc9b8'; bg.font = '400 40px system-ui, sans-serif';
+  bg.fillText("A technician's workbench,", 512, 380);
+  bg.fillText('not a syllabus list.', 512, 436);
+  bg.fillStyle = '#9be9a8'; bg.font = '700 38px ui-monospace, monospace';
+  bg.fillText('Networks · Linux · SQL · Web dev', 512, 540);
+  const boardTex = new THREE.CanvasTexture(boardC);
+  boardTex.colorSpace = THREE.SRGBColorSpace;
+  const board = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.7, 1.06),
+    new THREE.MeshStandardMaterial({ map: boardTex, roughness: 0.85 }));
+  board.position.set(0, 2.0, CW.d - 0.09);
+  board.rotation.y = Math.PI;
+  room.add(board);
+  /* Warm ceiling lights so the benches read from inside. */
+  const strip = new THREE.Mesh(
+    new THREE.BoxGeometry(2.2, 0.06, 0.3),
+    new THREE.MeshBasicMaterial({ color: 0xfff2d0 }));
+  strip.position.set(0, CW.h - 0.05, CW.d / 2);
+  room.add(strip);
+  const light1 = new THREE.PointLight(0xffe6c0, 18, 10, 2);
+  light1.position.set(0, 2.9, 2.8);
+  room.add(light1);
+  const light2 = new THREE.PointLight(0xffd9a0, 10, 7, 2);
+  light2.position.set(0, 2.6, 0.8);
+  room.add(light2);
+
+  /* Four workstations. Back wall: Networking (left) + Linux (right).
+     Side walls: SQL (left) + Web dev (right), facing the room centre. */
+  const screens = {
+    networks: cwMakeCanvas(),
+    linux: cwMakeCanvas(),
+    sql: cwMakeCanvas(),
+    webdev: cwMakeCanvas(),
+  };
+  drawCWNetScreen(screens.networks.getContext('2d'), 1024, 640);
+  drawCWLinuxScreen(screens.linux.getContext('2d'), 1024, 640);
+  drawCWSqlScreen(screens.sql.getContext('2d'), 1024, 640);
+  drawCWWebScreen(screens.webdev.getContext('2d'), 1024, 640);
+  state.cwSQLCanvas = screens.sql;
+  const place = (key, label, x, z, rotY) => {
+    const b = buildCWBench(key, label, screens[key]);
+    b.group.position.set(x, 0, z);
+    b.group.rotation.y = rotY;
+    room.add(b.group);
+    b.hitMeshes.forEach((m) => { m.userData.benchKey = key; });
+    state.cwBenches.push({ key, hitMeshes: b.hitMeshes });
+    state.cwBenchHitMeshes.push(...b.hitMeshes);
+    if (key === 'sql') state.cwSQLTex = b.tex;
+  };
+  place('networks', 'NETWORKS', -2.2, 4.9, Math.PI);
+  place('linux', 'LINUX', 2.2, 4.9, Math.PI);
+  place('sql', 'SQL', -3.3, 2.6, Math.PI / 2);
+  place('webdev', 'WEB DEV', 3.3, 2.6, -Math.PI / 2);
+
+  state.scene.add(room);
+  state.cwRoom = { group: room, door: d };
+  room.updateMatrixWorld(true);
+}
+
+/* Entry: the camera flight has already brought the visitor through the
+   doorway. Plant the man just inside, face him at the benches, and hand
+   the camera to the in-room follow in tick(). */
+function enterCourseworkRoom(d) {
+  state.opening = null;
+  state.cwOpen = true;
+  state.cwEntered = true;
+  state.cwDoor = d;
+  state.lastRoomKey = 'coursework';
+  const inside = state.cwRoom.group.localToWorld(new THREE.Vector3(0, 0, 1.4));
+  state.manPos.set(inside.x, 0, inside.z);
+  state.manTarget.set(inside.x, 0, inside.z);
+  state.walking = false;
+  const dir = new THREE.Vector3(0, 0, 1).applyQuaternion(state.cwRoom.group.quaternion);
+  state.man.rotation.y = Math.atan2(-dir.x, -dir.z);
+  const back = $('#cwBack');
+  if (back) back.classList.add('show');
+  if (window.PORTFOLIO && window.PORTFOLIO.markVisited) window.PORTFOLIO.markVisited('coursework');
+}
+
+/* Return: walk back out the door to the SAME hall — same camera, same
+   stickman position logic as returnToHall(). The leaf closes behind him
+   and the door stays locked until he walks away from it. */
+function exitCourseworkRoom() {
+  if (!state.cwOpen) return;
+  state.cwOpen = false;
+  state.cwEntered = false;
+  closeCWPanel();
+  const back = $('#cwBack');
+  if (back) back.classList.remove('show');
+  const d = state.cwDoor;
+  const normal = new THREE.Vector3(-Math.sin(d.angle), 0, Math.cos(d.angle));
+  const manSpot = d.pos.clone().addScaledVector(normal, 1.8);
+  manSpot.y = 0;
+  state.manPos.copy(manSpot);
+  state.manTarget.copy(manSpot);
+  state.walking = false;
+  state.lockedKey = d.key;
+  state.lockedPos.copy(manSpot);
+  animateLeaf(d.pivot, 0, 0.6);
+  if (state.isPortrait) {
+    const cx = clamp(manSpot.x - LEAD * state.camDir, CAMX_MIN, CAMX_MAX);
+    state.camX = cx;
+    animateCamera(new THREE.Vector3(cx, MOB_Y, MOB_Z),
+      new THREE.Vector3(cx, MOB_LOOK_Y, MOB_LOOK_Z), 0.9, () => { state.lastRoomKey = null; });
+  } else {
+    animateCamera(CAM_HOME, CAM_LOOK, 0.9, () => { state.lastRoomKey = null; });
+  }
+}
+
+/* ---- bench cards: the panel's own words, shown on object use ---- */
+/* Copy is the Coursework panel's text, word for word where it is true.
+   Networking and Linux have no backing data, so their cards say so.
+   SQL is rendered from data/grades.json at tap time. Web dev shows only
+   the real arc snippet — the dragMan claim is not repeated. */
+const CW_PANEL_COPY = {
+  networks: {
+    title: 'Networks — mini topology',
+    body: '<p>Router, switch, two workstations and a printer — the shape of every small network I&rsquo;ve built in the lab.</p>' +
+      '<p style="color:#9be9a8">Empty labelled bench: the diagram is the whole bench. There is no topology file, no IPs, no configs and no lab log behind it, so nothing more is shown here.</p>',
+  },
+  linux: {
+    title: 'Linux — try the terminal',
+    body: '<p>Type a command, or tap one. A JavaScript simulation with canned commands — not a real shell.</p>' +
+      '<pre class="code">collin@portfolio:~$ ls\natlas  calel-ai  hand-filter  portfolio  shop\n\ncollin@portfolio:~$ whoami\ncollin\n\ncollin@portfolio:~$ cat skills.txt\nHTML  CSS  JavaScript  Python  Power BI  Git  Linux  SQL\n\ncollin@portfolio:~$ pwd\n/home/collin</pre>' +
+      '<p style="color:#9be9a8">Empty labelled bench: four canned commands and nothing else — ls, whoami, cat skills.txt, pwd. No other command runs here.</p>',
+  },
+  webdev: {
+    title: 'COMP 1234 — live code',
+    body: '<p>Introduction to Web Development. The snippet below is from this very site&rsquo;s own code — the protractor arc that places the ten doors (app.js, layout()).</p>' +
+      '<pre class="code">const t = i / 9; // 0 → 1 across the hall\nconst edge = Math.pow(2 * t - 1, 2); // 0 middle, 1 at the ends\nconst scale = 1 - 0.22 * edge; // middle doors biggest</pre>' +
+      '<p style="color:#9be9a8">The old panel also showed a dragMan snippet and claimed both snippets were from this site&rsquo;s code. dragMan does not exist in the current app.js, so it is not shown here.</p>',
+  },
+};
+function cwSQLPanelHTML() {
+  const rows = cwSQLRows();
+  const src = state.cwGradesReady
+    ? 'Rendered live from data/grades.json.'
+    : 'Same values as data/grades.json (live file not loaded yet).';
+  return '<p>Introduction to Data Management. One query, real results from my Fall 2026 grades.</p>' +
+    '<pre class="code">SELECT course, grade\nFROM fall_2026\nWHERE grade &gt;= \'A\'\nORDER BY grade;</pre>' +
+    '<table class="grades"><tr><th>COURSE</th><th>GRADE</th></tr>' +
+    rows.map((r) => '<tr><td>' + r.code + '</td><td class="g">' + r.grade + '</td></tr>').join('') +
+    '</table><p style="color:#9be9a8">' + src + ' No dataset, table selector or query execution behind this bench — one query, one fixed table.</p>';
+}
+function openCWPanel(key) {
+  const copy = CW_PANEL_COPY[key];
+  const title = $('#cwTitle'), body = $('#cwBody'), panel = $('#cwPanel');
+  if (!panel || !title || !body) return;
+  if (key === 'sql') {
+    title.textContent = 'COMP 1238 — SQL preview';
+    body.innerHTML = cwSQLPanelHTML();
+  } else if (copy) {
+    title.textContent = copy.title;
+    body.innerHTML = copy.body;
+  } else return;
+  state.cwPanelOpen = true;
+  state.walking = false;
+  panel.classList.add('open');
+}
+function closeCWPanel() {
+  state.cwPanelOpen = false;
+  const panel = $('#cwPanel');
+  if (panel) panel.classList.remove('open');
 }
 
 function startRoomPoll() {
@@ -1200,22 +1837,52 @@ function tick(dtOverride) {
     state.man.position.copy(state.manPos);
   }
 
+  /* Keyboard walk (Fix 2): held WASD / arrows push his walk target; he
+     walks there on his own (the walking branch above) and the camera
+     follows. Never while he is being dragged or the chain is held. */
+  if (state.keys && !state.manDragging && !state.chainDrag && !state.cwPanelOpen &&
+      (state.keys.ArrowUp || state.keys.w || state.keys.ArrowDown || state.keys.s ||
+       state.keys.ArrowLeft || state.keys.a || state.keys.ArrowRight || state.keys.d)) {
+    const step = 2.2 * dt;
+    if (state.cwOpen) {
+      /* Inside the Coursework room the keys move him in room-local axes:
+         Up/W deeper into the room (toward the benches), Down/S back
+         toward the door, Left/Right across the room. */
+      let mx = 0, mz = 0;
+      if (state.keys.ArrowUp || state.keys.w) mz += step;
+      if (state.keys.ArrowDown || state.keys.s) mz -= step;
+      if (state.keys.ArrowLeft || state.keys.a) mx -= step;
+      if (state.keys.ArrowRight || state.keys.d) mx += step;
+      if (mx !== 0 || mz !== 0) {
+        const local = state.cwRoom.group.worldToLocal(state.manTarget.clone());
+        local.x = clamp(local.x + mx, -3.1, 3.1);
+        local.z = clamp(local.z + mz, 0.2, 4.95);
+        const wpt = state.cwRoom.group.localToWorld(local);
+        state.manTarget.set(wpt.x, 0, wpt.z);
+        state.walking = true;
+        unlockCheck();
+      }
+    } else {
+      let mx = 0, mz = 0;
+      if (state.keys.ArrowUp || state.keys.w) mz -= step;
+      if (state.keys.ArrowDown || state.keys.s) mz += step;
+      if (state.keys.ArrowLeft || state.keys.a) mx -= step;
+      if (state.keys.ArrowRight || state.keys.d) mx += step;
+      if (mx !== 0 || mz !== 0) {
+        state.manTarget.x = clamp(state.manTarget.x + mx, -7, 7);
+        state.manTarget.z = clamp(state.manTarget.z + mz, MAN_Z_MIN, 6);
+        state.walking = true;
+        unlockCheck();
+      }
+    }
+  }
+
   /* Mobile panning camera: follow the stickman with a 1.55 m leading offset
      in his direction of travel (lerped, never snapped), clamped to
-     ±2.85 m. A hint tap sets panTarget instead. Edge-pan during a drag
-     pans the hall at up to 2 m/s while the pointer hugs a screen edge. */
+     ±2.85 m. A hint tap sets panTarget instead. No edge-pan while
+     walking (Fix 2) — the camera only follows him and hint taps. */
   if (state.isPortrait && !state.camAnim && !state.opening && !state.worldOpen && !state.lastRoomKey) {
-    if (state.manDragging && state.lastPointer) {
-      const r = state.renderer.domElement.getBoundingClientRect();
-      const edge = r.width * 0.08;
-      if (state.lastPointer.x < r.left + edge) state.edgePan = -1;
-      else if (state.lastPointer.x > r.right - edge) state.edgePan = 1;
-      else state.edgePan = 0;
-    } else state.edgePan = 0;
-    if (state.edgePan !== 0) {
-      state.panTarget = null;
-      state.camX = clamp(state.camX + state.edgePan * 2.0 * dt, CAMX_MIN, CAMX_MAX);
-    } else if (state.panTarget !== null) {
+    if (state.panTarget !== null) {
       state.camX += (state.panTarget - state.camX) * Math.min(1, dt * 4);
       if (Math.abs(state.panTarget - state.camX) < 0.03) {
         state.camX = state.panTarget;
@@ -1228,7 +1895,50 @@ function tick(dtOverride) {
     applyMobileCamera();
   }
 
-  /* Lamp pendulum: a little spring chasing the phone's tilt. */
+  /* Desktop camera follow (Fix 2): the camera eases behind the man as he
+     walks — never frozen at CAM_HOME while only he slides. The offset is
+     measured from his start spot, so the approved framing is exact while
+     he stands at home. */
+  if (!state.isPortrait && !state.camAnim && !state.opening && !state.worldOpen && !state.lastRoomKey) {
+    const followX = clamp((state.manPos.x - (-1.3)) * 0.5, -2.0, 2.0);
+    const k = Math.min(1, dt * 3);
+    state.camera.position.x += ((CAM_HOME.x + followX) - state.camera.position.x) * k;
+    state.camera.position.y += (CAM_HOME.y - state.camera.position.y) * k;
+    state.camera.position.z += (CAM_HOME.z - state.camera.position.z) * k;
+    state.camLook.x += ((CAM_LOOK.x + followX * 0.8) - state.camLook.x) * k;
+    state.camLook.y += (CAM_LOOK.y - state.camLook.y) * k;
+    state.camLook.z += (CAM_LOOK.z - state.camLook.z) * k;
+    state.camera.lookAt(state.camLook);
+  }
+
+  /* Coursework room camera (Step 4): the camera sits near the doorway
+     and looks at the benches, panning sideways with the man so all four
+     workstations stay reachable. Frozen while a bench card is open. */
+  if (state.cwOpen && !state.camAnim && !state.cwPanelOpen) {
+    const local = state.cwRoom.group.worldToLocal(state.manPos.clone());
+    const cx = clamp(local.x * 0.55, -1.2, 1.2);
+    const camPos = state.cwRoom.group.localToWorld(new THREE.Vector3(cx, 2.3, 0.9));
+    const look = state.cwRoom.group.localToWorld(new THREE.Vector3(cx * 0.6, 1.05, 4.6));
+    const k = Math.min(1, dt * 3);
+    state.camera.position.lerp(camPos, k);
+    state.camLook.lerp(look, k);
+    state.camera.lookAt(state.camLook);
+  }
+
+  /* Walking back out: when he is inside the room, is aiming at the
+     doorway (his target is at/behind it) and steps onto the exit mat,
+     he leaves through the door to the same hall. The target check keeps
+     the entry glide-in (target: 1.4 m inside) from triggering a return. */
+  if (state.cwOpen && state.cwEntered && !state.cwPanelOpen && !state.camAnim) {
+    const local = state.cwRoom.group.worldToLocal(state.manPos.clone());
+    const tLocal = state.cwRoom.group.worldToLocal(state.manTarget.clone());
+    if (local.z < 0.45 && Math.abs(local.x) < 0.9 && tLocal.z < 0.5) {
+      exitCourseworkRoom();
+    }
+  }
+
+  /* Lamp pendulum: a little spring at rest — the tilt target stays 0 now
+     that the gyroscope is gone; a chain pull kicks it briefly. */
   if (state.lampPivot) {
     state.tiltVelX = state.tiltVelX || 0;
     state.tiltVelY = state.tiltVelY || 0;
