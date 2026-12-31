@@ -35,10 +35,12 @@ img{display:block;max-width:100%}
 .door{position:absolute;transform-origin:50% 100%;will-change:transform,left,top;
   background:#e9e2cf;padding:6px;border-radius:3px;
   box-shadow:0 14px 28px rgba(74,56,24,.28),0 3px 8px rgba(74,56,24,.22)}
-.door-face{position:absolute;inset:6px;background-image:url("assets/door-wood.webp");
-  background-size:cover;background-position:center;border-radius:2px;overflow:hidden;
+.door-face{position:absolute;inset:6px;background-size:cover;background-position:center;border-radius:2px;overflow:hidden;
   transform-origin:left center;transition:transform .8s cubic-bezier(.6,.05,.2,1);
   box-shadow:inset 0 0 0 1px rgba(0,0,0,.14)}
+/* Phase 1 load pass: the door wood (0.76 MB) is the flat CSS hall's
+   texture only — it loads solely when the CSS fallback is shown. */
+html.csshall .door-face{background-image:url("assets/door-wood.webp")}
 .door-tint{position:absolute;inset:0;mix-blend-mode:multiply;pointer-events:none}
 .door-shade{position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(180deg,rgba(255,255,255,.12) 0%,rgba(255,255,255,0) 26%,rgba(0,0,0,0) 62%,rgba(0,0,0,.22) 100%)}
@@ -87,8 +89,6 @@ img{display:block;max-width:100%}
 /* ---------- intro / pills ---------- */
 .intro{position:absolute;left:4.5%;top:3%;z-index:20;max-width:40%}
 .name{font:800 15px/1.25 var(--sans);letter-spacing:.14em;color:var(--ink)}
-.subline{font:500 13px/1.4 var(--sans);color:#6b655a;margin-top:4px}
-.kicker{font:600 15px/1.3 var(--mono);color:#5c564a;letter-spacing:.02em;margin-top:6px}
 .iam{font-size:clamp(38px,5.5vw,46px);line-height:.98;font-weight:800;letter-spacing:-.02em;margin-top:2px}
 .iam .dev{background:linear-gradient(90deg,#1f6f8b,#2a9d8f);
   -webkit-background-clip:text;background-clip:text;color:transparent;
@@ -115,6 +115,15 @@ img{display:block;max-width:100%}
 #hintRight{right:8px}
 #pullHint{position:absolute;z-index:25;pointer-events:none;
   font:600 10px/1.2 var(--mono);color:#8a8371;letter-spacing:.08em;white-space:nowrap}
+/* Keyboard door-select focus label (Phase 3, D-16): the focused door's
+   name, shown over its plaque until Enter walks him there. */
+#doorFocus{position:absolute;z-index:30;transform:translate(-50%,-140%);background:rgba(24,22,16,.88);color:#f4f1e8;
+  font:700 13px/1.2 system-ui,sans-serif;padding:6px 10px;border-radius:8px;pointer-events:none;white-space:nowrap}
+/* Asset failure retry (Phase 3, AssetManager): shown only when a room
+   asset fails to load. */
+#loadRetry{position:absolute;left:50%;top:58%;transform:translateX(-50%);z-index:61;
+  padding:8px 16px;border:1px solid #b9b2a2;border-radius:8px;background:#f8f5ee;color:#2a2620;
+  font:700 14px system-ui,sans-serif;cursor:pointer}
 #bulb{position:absolute;top:0;right:5.5%;width:118px;height:250px;z-index:45;
   transform-origin:50% 0;will-change:transform}
 #bulb .cord{width:2px;height:86px;margin:0 auto;background:linear-gradient(180deg,#8a7a5c,#5d4f38)}
@@ -232,11 +241,15 @@ table.grades td.g{font:700 16px var(--mono);color:#ffd479}
 .orb-item::before{content:"○ ";color:#8a8371}
 
 @media (max-width:700px){
-  /* Compact mobile header (revised-design.md §2): name line + drag line
-     only, ≤ 90 px tall. The headline, sub-line, kicker and subtext stay
-     on desktop. */
+  /* Compact mobile header (revised-design.md §2) + Phase 1, priority 5:
+     name line + the ONE-LINE headline "I'm Collin, a developer." +
+     drag line. The full intro line stays desktop-only in the DOM
+     header (it is on the 3D wall panel on the phone) — the rejected
+     full-introduction mobile layout is NOT restored. */
   .intro{max-width:92%;left:5%;top:3%}
-  .intro .subline,.intro .kicker,.intro .iam,.intro .sub{display:none}
+  .intro .sub{display:none}
+  .intro .iam{display:block;font-size:20px;line-height:1.2;margin-top:4px}
+  .intro .iam br{display:none}
   .mobile-drag{display:block;font:600 14px/1.4 var(--sans);color:#5c564a;margin-top:5px}
   .sub{max-width:92%}
   #bulb{right:3%;width:92px;height:210px;transform-origin:50% 0}
@@ -354,14 +367,16 @@ table.grades td.g{font:700 16px var(--mono);color:#ffd479}
 /* ---------- first paint: loading line only, then one hall or the other ---------- */
 /* The flat CSS hall (wall, road, arc, walker, bulb, intro, pills) stays
    hidden until WebGL fails and the fallback hall is shown (html.csshall).
-   The 3D hall shows its own intro/pills over the canvas (html.hall3d).
+   The 3D hall's headline is the engraved wall panel inside the canvas
+   (hall3d.js buildHeadlinePanel) — the DOM .intro/.pills stay hidden
+   there (html.hall3d), so the text never floats over the scene.
    This block sits before the hall3d rules below, so those win any tie. */
 .wall, #roadSvg, #arc, #walker, #bulb, .intro, .pills { display: none; }
 html.csshall .wall, html.csshall #roadSvg, html.csshall #arc,
 html.csshall #walker, html.csshall #bulb, html.csshall .intro { display: block; }
 html.csshall .pills { display: flex; }
-html.hall3d .intro { display: block; }
-html.hall3d .pills { display: flex; }
+html.hall3d .intro { display: none !important; }
+html.hall3d .pills { display: none !important; }
 #hallLoading{position:absolute;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;
   background:var(--wall);font:600 15px/1.4 var(--mono);color:#5c564a;letter-spacing:.02em}
 html.hall3d #hallLoading, html.csshall #hallLoading{display:none}
@@ -376,19 +391,34 @@ html.hall3d #hallLoading, html.csshall #hallLoading{display:none}
 
 /* ---------- real 3D hall (Three.js) ---------- */
 /* The canvas sits behind the intro/pills and fades in over the CSS hall.
-   When the 3D hall is live, the CSS hall pieces hide and the canvas runs. */
+   When the 3D hall is live, the CSS hall pieces hide and the canvas runs.
+   The DOM .intro/.pills are hidden in the 3D hall (see above) — the
+   headline lives on the wall panel inside the canvas. */
 #gl{position:absolute;inset:0;z-index:1;opacity:0;transition:opacity .7s ease;pointer-events:none}
 #gl canvas{display:block;width:100%;height:100%;touch-action:none}
 html.hall3d #gl{opacity:1;pointer-events:auto}
 html.hall3d .wall,html.hall3d #roadSvg,html.hall3d #arc,html.hall3d #walker,html.hall3d #bulb{display:none}
 html.hall3d #darkness{display:none}
-html.hall3d .intro,html.hall3d .pills{pointer-events:auto}
+
+/* ---------- headline hall-only (Phase 1, priority 5) ---------- */
+/* The identity block (.intro + .pills) shows in the HALL ONLY and hides
+   inside every room, desktop and phone. The state is the `in-room`
+   class on <html>, set by app.js openRoom/closeRoom (HTML rooms) and by
+   hall3d.js enterWorld/returnToHall + enter/exitCourseworkRoom (3D
+   world, Coursework room) — one mechanism for all three room kinds,
+   not a CSS accident. Placed after the hall3d display rules so it wins
+   the tie; !important so no later display rule can resurrect it. (In
+   the 3D hall the block is hidden outright — the headline is the wall
+   panel — so this rule only ever bites in the CSS fallback hall.) */
+html.in-room .intro, html.in-room .pills{display:none !important}
 
 /* ---------- the live drivable 3D world (entered through the 3D door) ---------- */
 #world3d{position:fixed;inset:0;z-index:300;display:none;background:#0b0d0c}
 #world3d.open{display:block;animation:worldIn .45s cubic-bezier(.2,.7,.2,1) both}
 @keyframes worldIn{from{opacity:0}to{opacity:1}}
 #world3dFrame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#0b0d0c}
+#world3dVeil{position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;
+  background:#0b0d0c;color:#f4f1e8;font:600 14px/1.4 var(--mono);letter-spacing:.02em}
 #world3dBack{position:absolute;left:22px;bottom:22px;z-index:2;background:#17150f;color:#9be9a8;
   border:1px solid #3a3a34;padding:11px 18px;border-radius:9px;font:700 15px/1 var(--mono);
   box-shadow:0 8px 20px rgba(0,0,0,.5);cursor:pointer}
