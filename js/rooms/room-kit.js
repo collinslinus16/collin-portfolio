@@ -125,7 +125,8 @@ export function makeShell(ctx, opts) {
 
   const ceil = new THREE.Mesh(
     new THREE.BoxGeometry(w, 0.1, d),
-    new THREE.MeshStandardMaterial({ color: o.ceilColor || 0xf8f5ef, roughness: 0.95 }));
+    /* Warm honey ceiling (Dec 31): strong, not faded near-white. */
+    new THREE.MeshStandardMaterial({ color: o.ceilColor || 0xe3cf9f, roughness: 0.95 }));
   ceil.position.set(0, h + 0.05, d / 2);
   group.add(ceil);
 

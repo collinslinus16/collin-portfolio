@@ -222,18 +222,40 @@ walker.addEventListener("pointerup", endDrag);
 walker.addEventListener("pointercancel", endDrag);
 
 /* Door trigger: only when HE walks up close to a door himself.
-   Doors cannot be clicked open. A short dwell stops accidental passes. */
+   Doors cannot be clicked open. A short dwell stops accidental passes.
+   Drop rule (Dec 31 fix): a drop opens the NEAREST door by centre
+   distance, at once. The old code opened the FIRST door whose zone
+   matched (leftmost in the overlap band), so a long drag that overshot
+   past the target opened the neighbour; and it swallowed the drop when
+   the dwell had just restarted for a new door, so dropping the man on
+   a door's centre did nothing until he dragged again. */
+function nearestDoor(maxDx) {
+  let best = null, bestDx = Infinity;
+  for (const d of doors) {
+    if (d.key === lockedDoor) continue;
+    const dx = Math.abs(man.x - d.cx);
+    /* Vertical band: the feet may be up to 3/4 up the door face
+       (the old 1/2 bound sat exactly on the door's centre, so
+       dropping the man with his feet on the door's centre missed
+       the zone by a hair — the strict > excluded it). */
+    const inY = man.y > d.bottom - d.h * 0.75 && man.y < d.bottom + 60;
+    if (inY && dx < bestDx && dx < maxDx * d.w) { best = d; bestDx = dx; }
+  }
+  return best;
+}
 function checkDoors(dropped) {
   if (currentRoom) return;
-  let hit = null;
-  for (const d of doors) {
-    const dx = Math.abs(man.x - d.cx);
-    const inZone = dx < d.w * 0.62 && man.y > d.bottom - d.h * 0.5 && man.y < d.bottom + 60;
-    if (inZone && d.key !== lockedDoor) { hit = d; break; }
+  if (dropped) {
+    /* A drop is the intent: open the nearest door within 1.2
+       door-widths of its centre, at once — no dwell restart. */
+    const hit = nearestDoor(1.2);
+    if (hit) { dwell.key = null; openRoom(hit.key); }
+    return;
   }
+  const hit = nearestDoor(0.62);
   if (!hit) { dwell.key = null; return; }
   if (dwell.key !== hit.key) { dwell.key = hit.key; dwell.since = performance.now(); return; }
-  if (performance.now() - dwell.since > 220 || dropped) {
+  if (performance.now() - dwell.since > 220) {
     dwell.key = null;
     openRoom(hit.key);
   }
@@ -249,12 +271,17 @@ function unlockCheck() {
 function swingDoor(doorEl, open) {
   const face = doorEl.querySelector(".door-face");
   const glow = doorEl.querySelector(".door-glow");
-  if (hasGsap()) {
-    window.gsap.to(face, { rotationY: open ? -72 : 0, transformPerspective: 720, duration: 0.8, ease: open ? "power2.inOut" : "power2.out" });
-    window.gsap.to(glow, { opacity: open ? 1 : 0, duration: 0.6 });
-  } else {
-    doorEl.classList.toggle("open", open);
-  }
+  /* Close fast, open slow (Dec 31 fix): the leaf must shut behind him
+     the moment he returns. The old GSAP close took 0.8 s (leaf) +
+     0.6 s (glow) — and the CSS transitions on .door-face (.8 s) and
+     .door-glow (.6 s) lagged every GSAP per-tick write, so the door
+     sat wide open and glowing well after he was back in the hall.
+     Class-only now, so no tween can be left running: the leaf swings
+     shut in 0.3 s and the glow fades in 0.25 s; the open keeps its
+     slow 0.8 s swing and 0.6 s glow. */
+  if (face) face.style.transitionDuration = open ? "0.8s" : "0.3s";
+  if (glow) glow.style.transitionDuration = open ? "0.6s" : "0.25s";
+  doorEl.classList.toggle("open", open);
 }
 
 let openTimer = null;
@@ -592,22 +619,23 @@ function stopGame() { if (game) game.running = false; }
 /* ================= My Brain: Bengicela player + visualiser ================= */
 let audioCtx = null, analyser = null, vizRaf = 0;
 /* Brain audio goes through the AudioManager (Phase 3): no src until
-   the visitor chooses (entering the Brain room, or pressing Play),
-   real play/pause state read from the element, fades that cancel
-   cleanly. The preview URL lives in BRAIN.preview and is passed in —
-   the manager never hardcodes it. Entering the Brain room is the
-   visitor's choice to hear it; the hall itself never requests audio. */
+   the visitor chooses by pressing Play, real play/pause state read
+   from the element, fades that cancel cleanly. The preview URL lives
+   in BRAIN.preview and is passed in — the manager never hardcodes it.
+   No autoplay: entering the Brain room never starts the music (Dec 31
+   fix — the room used to open already playing, with the button
+   showing Pause before Play was ever pressed). The hall itself never
+   requests audio. */
 let brainAudio = null;
 function getBrainAudio() {
   if (!brainAudio) brainAudio = new AudioManager($("#brainAudio"));
   return brainAudio;
 }
 function brainEnter() {
-  getBrainAudio().fadeInAndPlay(BRAIN.preview, 0.55).then((started) => {
-    if (started) startViz();
-    const btn = $("#brainPlay");
-    if (btn) btn.textContent = started ? "⏸ Pause" : "▶ Play";
-  });
+  /* Entry only resets the button to its paused state. Play starts
+     only from the Play button's click handler (toggle). */
+  const btn = $("#brainPlay");
+  if (btn) btn.textContent = "▶ Play";
 }
 function brainLeave() {
   getBrainAudio().fadeOutAndPause();

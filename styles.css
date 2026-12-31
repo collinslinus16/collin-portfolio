@@ -24,7 +24,25 @@ a{color:inherit}
 img{display:block;max-width:100%}
 
 /* ---------- stage: bright clean world, plain wall, NO lines / grid / pattern ---------- */
-#stage{position:fixed;inset:0;overflow:hidden;background:var(--wall)}
+/* Touch-drag flicker (Dec 31): a drag must NEVER become a browser
+   scroll/zoom gesture. touch-action:none is on the canvas (#gl
+   canvas below), but a finger can also start on an overlay that sits
+   above it — the door chips, the more-doors hints, the PULL hint,
+   the fallback row at the bottom, the focus label. A touch starting
+   on any of those without touch-action:none lets the browser start
+   a scroll: the URL bar hides, window.innerHeight changes, a resize
+   fires, and the canvas reallocates mid-drag (the strobe) while the
+   camera snaps (the shake). So every hall overlay is touch-action:
+   none. The room panels (.room-body etc.) keep scrolling — they are
+   not hall overlays and are not touched here. */
+#stage{touch-action:none}
+#doorChips{touch-action:none;transform:translateZ(0)}
+#moreHints{touch-action:none}
+#hintLeft,#hintRight{touch-action:none}
+#pullHint{touch-action:none}
+#doorFocus{touch-action:none}
+#fallbackRow{touch-action:none}
+#fallbackRow a{touch-action:none}
 .wall{position:absolute;inset:0;background:
   radial-gradient(1200px 520px at 50% -8%,#fffdf6 0%,rgba(255,253,246,0) 70%),
   linear-gradient(180deg,#f8f5ee 0%,#f4f0e3 100%)}
@@ -103,8 +121,12 @@ html.csshall .door-face{background-image:url("assets/door-wood.webp")}
 /* ---------- mobile hall overlays: door label chips, more-doors hints, PULL ---------- */
 #doorChips{position:absolute;inset:0;z-index:15;pointer-events:none;display:none}
 .door-chip{position:absolute;transform:translate(-50%,-50%);z-index:15;
-  background:#fff;color:#2a2620;border:1px solid #e3dcc9;border-radius:999px;
-  box-shadow:0 2px 8px rgba(60,45,20,.25);padding:3px 4px;text-align:center;
+  will-change:transform;
+  /* Strong contrast (Dec 31): a dark chip with cream text, matching
+     the dark walnut door plaques — the old white chip faded into
+     the pale wall. */
+  background:#241d12;color:#f8f5ee;border:1px solid #b08d3e;border-radius:999px;
+  box-shadow:0 2px 8px rgba(60,45,20,.35);padding:3px 6px;text-align:center;
   font:700 10px/1.25 "Noto Sans Condensed","Arial Narrow","Helvetica Neue Condensed",sans-serif-condensed,sans-serif;
   font-stretch:condensed;letter-spacing:.01em;white-space:nowrap;pointer-events:none}
 #moreHints{position:absolute;top:96px;left:0;right:0;z-index:16;pointer-events:none}
@@ -113,7 +135,7 @@ html.csshall .door-face{background-image:url("assets/door-wood.webp")}
   font:600 12px/1 var(--mono);box-shadow:0 3px 10px rgba(0,0,0,.3);white-space:nowrap}
 #hintLeft{left:8px}
 #hintRight{right:8px}
-#pullHint{position:absolute;z-index:25;pointer-events:none;
+#pullHint{position:absolute;z-index:25;pointer-events:none;will-change:transform;
   font:600 10px/1.2 var(--mono);color:#8a8371;letter-spacing:.08em;white-space:nowrap}
 /* Keyboard door-select focus label (Phase 3, D-16): the focused door's
    name, shown over its plaque until Enter walks him there. */

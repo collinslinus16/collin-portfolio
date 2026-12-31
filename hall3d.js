@@ -123,16 +123,29 @@ const state = {
   opening: null, /* {key, stage, t} door currently opening */
   lockedKey: null, lockedPos: new THREE.Vector3(),
   dwellKey: null, dwellSince: 0,
-  /* D-6.1 rework (Dec 31): windowed dwell — the man must stay within
-     0.08 m of a smoothed centre for 220 ms, and the pointer must stay
-     within 10 px of where the dwell started. Replaces the old
-     per-tick _movedThisTick < 0.01 gate, which touch jitter defeated
-     (a held touch pointer jitters ±1-3 px at 60-120 Hz, ~0.015 m/tick
-     of man movement at a door's depth — above the gate — so the dwell
-     reset every tick and no door ever opened live). */
+  /* Tap-to-open (Dec 31): windowed dwell — the man must stay within
+     0.12 m of a smoothed centre for 180 ms, and the pointer must stay
+     within 25 px of where the dwell started. Loosened from the D-6.1
+     values (0.08 m / 10 px / 220 ms): a real finger held on a phone
+     drifts and the man settles in small steps, and the tighter bounds
+     reset the clock on every one of those. A sweep still cannot open
+     a door — it drags the centre > 0.12 m behind him and moves the
+     pointer far more than 25 px in 180 ms. */
   dwellCentre: null, /* {x, z} smoothed centre of the dwell */
   dwellPointer: null, /* {x, y} screen px where the dwell started */
   lastPointer: null, /* {x, y} most recent pointer screen position */
+  /* Tap-to-open (Dec 31): the deferred pointerdown. The man stands
+     almost exactly on the camera-to-centre-door line, so a tap on a
+     centre door (or on the floor at its base) is also a tap on the
+     man — deciding man-vs-door at pointerdown swallows the tap as a
+     "man grab" that never moves him. So pointerdown only RECORDS
+     what the ray hit ({x, y, t, door, man, floor}) and waits: a drag
+     (the pointer moves > 8 px) resolves it as a grab, a tap or a
+     250 ms hold resolves it as a door/floor tap. */
+  pendingPointer: null,
+  /* Tap-to-open (Dec 31): the pointerdown anchor for the retarget
+     dead zone in setWalkTarget. See there. */
+  walkAnchor: null,
   /* Snap latch (D-6.1 rework): the door the snap latched onto, and
      the pointer position (screen px) when it latched. See
      setWalkTarget. */
@@ -140,9 +153,14 @@ const state = {
   /* Headline wall panel (D-6.4): the rotating headline engraved on
      the curved wall. headline is a HeadlineManager; the panel is the
      cylinder-segment mesh; canvas/ctx/texture are its drawing
-     surface. Set by buildHeadlinePanel. */
+     surface. bumpCanvas/bumpCtx/bumpTexture are the SEPARATE bump
+     map (white text on black) — the colour canvas cannot also be
+     the bump map, because a legible dark letter is too dark to
+     carry a deep groove (Dec 31 engraving fix). Set by
+     buildHeadlinePanel. */
   headline: null, headlinePanel: null,
   headlineCanvas: null, headlineCtx: null, headlineTexture: null,
+  headlineBumpCanvas: null, headlineBumpCtx: null, headlineBumpTexture: null,
   worldOpen: false, /* WorldManager.driveLoaded owns the loaded flag now */
   camAnim: null, /* {fromPos,toPos,fromLook,toLook,t,dur,onDone} */
   leafAnim: null, /* {pivot,from,to,t,dur,onDone} */
@@ -448,7 +466,15 @@ async function init() {
   const cwCloseBtn = $('#cwClose');
   if (cwCloseBtn) cwCloseBtn.addEventListener('click', () => closeRoomPanel());
 
-  window.addEventListener('resize', () => layoutCamera(false));
+  /* Touch-drag flicker (Dec 31): the URL-bar animation fires a burst
+     of resizes during a drag. Debounce to one layout at the end of
+     the burst — layoutCamera itself also ignores a burst that ends
+     at the same size (no buffer realloc, no camera snap). */
+  let resizeT = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeT);
+    resizeT = setTimeout(() => layoutCamera(false), 120);
+  });
   window.addEventListener('orientationchange', () => setTimeout(() => layoutCamera(false), 250));
 
   state.ready = true;
@@ -541,10 +567,16 @@ function buildHallway(root) {
       applyPBR(o.material, plaster, { color: 0xf5f1e8, weight: 0.2, repeat: [5, 2.5], roughness: 0.95 });
       o.material.side = THREE.DoubleSide;
     } else if (o.name === 'Floor') {
-      /* Warm cream interior floor, not a dirty concrete yard. */
-      applyPBR(o.material, plaster, { color: 0xf6f1e6, weight: 0.2, repeat: [6, 6], roughness: 0.9 });
+      /* Uniform floor (Dec 31): ONE colour, ONE material, no seam.
+         The floor was the plaster PBR set tiled 6x6 — and the plaster
+         normal map does NOT tile (its opposite edges differ by up to
+         113/255 in the normal channels), so every tile boundary showed
+         as a lighting split across the ground on both sides of the
+         road. A flat warm-cream material has no tile boundaries at
+         all, so no seam is possible. */
+      o.material = new THREE.MeshStandardMaterial({ color: 0xf6f1e6, roughness: 0.9 });
     } else if (o.name === 'Ceiling') {
-      o.material = new THREE.MeshStandardMaterial({ color: 0xf8f5ef, roughness: 0.95 });
+      o.material = new THREE.MeshStandardMaterial({ color: 0xe3cf9f, roughness: 0.95 }); /* warm honey ceiling — strong, not faded near-white */
     }
   });
   shadowify(root);
@@ -641,16 +673,16 @@ function buildLamp(root) {
 
 /* ---------------- doors ---------------- */
 const FALLBACK_DOORS = [
-  { key: 'journey', title: 'My Journey<br>So Far', color: '#87593f' },
-  { key: '3d', title: '3D', color: '#5a3a25' },
-  { key: 'ai', title: 'AI Making', color: '#384653' },
-  { key: 'coursework', title: 'Coursework', color: '#3d5547' },
-  { key: 'academic', title: 'Academic', color: '#604733' },
-  { key: 'internship', title: 'Experience<br>Opportunities', color: '#552e2f' },
-  { key: 'contact', title: 'Contact', color: '#545045' },
-  { key: 'resume', title: 'Playable<br>Resume', color: '#866049' },
-  { key: 'github', title: 'GitHub', color: '#2c2c2a' },
-  { key: 'brain', title: 'My Brain', color: '#676863' },
+  { key: 'journey', title: '🗺️ My Journey<br>So Far', color: '#87593f' },
+  { key: '3d', title: '🎮 3D', color: '#5a3a25' },
+  { key: 'ai', title: '🤖 AI Making', color: '#384653' },
+  { key: 'coursework', title: '💻 Coursework', color: '#3d5547' },
+  { key: 'academic', title: '🎓 Academic', color: '#604733' },
+  { key: 'internship', title: '💼 Experience &<br>Opportunities', color: '#552e2f' },
+  { key: 'contact', title: '✉️ Contact', color: '#545045' },
+  { key: 'resume', title: '📄 Playable<br>Resume', color: '#866049' },
+  { key: 'github', title: '🐙 GitHub', color: '#2c2c2a' },
+  { key: 'brain', title: '🧠 My Brain', color: '#676863' },
 ];
 /* Brown doors use the dark-oak set; the rest use the fine-grained set.
    The stain is the exact approved colour in both cases — the texture only
@@ -661,9 +693,15 @@ function plaqueTexture(title, key) {
   const c = document.createElement('canvas');
   c.width = 1024; c.height = 384;
   const g = c.getContext('2d');
-  g.fillStyle = '#f8f5ee'; g.fillRect(0, 0, 1024, 384);
-  g.strokeStyle = '#b9b2a2'; g.lineWidth = 12; g.strokeRect(16, 16, 992, 352);
-  g.fillStyle = '#2a2620';
+  /* Strong contrast (Dec 31): a dark walnut nameplate, not a pale
+     plaque that fades into the pale wall. Cream text on dark walnut
+     reads clearly at phone size, and the dark plate itself stands
+     out against the pale frame and wall. The old pale plaque
+     (#f8f5ee bg, #b9b2a2 border) was nearly the wall's own colour,
+     so the name faded into the wall. */
+  g.fillStyle = '#3a2e22'; g.fillRect(0, 0, 1024, 384);
+  g.strokeStyle = '#b08d3e'; g.lineWidth = 10; g.strokeRect(14, 14, 996, 356);
+  g.fillStyle = '#f8f5ee';
   g.textAlign = 'center'; g.textBaseline = 'middle';
   const lines = title.split('<br>');
   /* Same fit rule as the approved plaque canvases: start at 150 and shrink
@@ -773,13 +811,25 @@ function buildDoors(doorScene) {
    cylinder's theta is x=r·sinθ, z=r·cosθ, and a hall door at angle a
    sits at (sin a, -cos a)·r — so a sits at θ=π−a, and the panel
    centred on a=0 needs thetaStart=π−0.36, thetaLength=0.72.
-   Engraved look: the letters are drawn in a warm dark tone (#7a6a58)
-   with a light lower-edge highlight (#f5ead6) offset 2 px down (the
-   light catching the bottom of the groove), and the same canvas is
-   the bumpMap with a negative bumpScale for recessed relief. The
-   texture is mirrored (repeat.x=-1, offset.x=1) so the text reads
-   correctly from inside the cylinder. VERIFY LIVE: if the text reads
-   raised instead of recessed, flip the bumpScale sign; if it reads
+   Engraved look (Dec 31 fix — the first version read flat and
+   washed out: mid-tan letters, #7a6a58, with only a pale lower
+   highlight, ~4.7:1 against the ivory wall): a carved groove reads
+   by its SHADING. Each line is drawn in three passes — a dark inset
+   shadow 2 px up (the groove's shadowed upper wall), a bright
+   highlight 2 px down (light catching the lower lip), and a
+   near-black warm-brown fill (#241d12, ~15:1 against the wall) on
+   top. Dark on TOP, light on the BOTTOM: a groove, never a ridge.
+   Contrast first: a soft light wash (radial gradient, near-white
+   at the centre fading out) clears a readable patch of wall behind
+   the text, so the words pop and read clearly at phone size. The
+   bump is a separate canvas (white text on black) used as the
+   bumpMap with a negative bumpScale (-0.04, deeper than the first
+   -0.015) — the colour canvas cannot also be the bump map, because
+   a legible dark letter is too dark to carry a deep groove. Both
+   textures are mirrored identically (repeat.x=-1, offset.x=1) so
+   the groove aligns with the letters and the text reads correctly
+   from inside the cylinder. VERIFY LIVE: if the text reads raised
+   instead of recessed, flip the bumpScale sign; if it reads
    backwards, the mirror is wrong.
    The canvas is redrawn ONLY when the HeadlineManager's display
    strings change (a role every 4.5 s, the intro every 9 s, plus the
@@ -788,15 +838,46 @@ function buildDoors(doorScene) {
 function drawHeadlinePanel(d) {
   const c = state.headlineCanvas, g = state.headlineCtx;
   if (!c || !g) return;
+  const bg = state.headlineBumpCtx;
   g.clearRect(0, 0, 2048, 512);
+  if (bg) bg.clearRect(0, 0, 2048, 512);
+  /* Contrast first (Dec 31): the letters must POP off the wall —
+     readability wins over the engraved effect. A soft light wash
+     clears a readable patch of wall behind the text (a wide, short
+     ellipse, near-white at the centre fading to transparent — a
+     gradient, not a hard plaque edge, so the wall still reads as a
+     wall), and the fill is near-black warm brown. */
+  g.save();
+  g.translate(1024, 256);
+  g.scale(1, 0.34);
+  const wash = g.createRadialGradient(0, 0, 0, 0, 0, 1024);
+  wash.addColorStop(0, 'rgba(255, 253, 248, 0.97)');
+  wash.addColorStop(0.7, 'rgba(255, 253, 248, 0.7)');
+  wash.addColorStop(1, 'rgba(255, 253, 248, 0)');
+  g.fillStyle = wash;
+  g.fillRect(-1024, -1024, 2048, 2048);
+  g.restore();
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  /* Engraved: light lower-edge highlight first (offset down 2 px),
-     then the dark letter on top — the light peeks out at the bottom
-     of each groove. */
+  if (bg) { bg.textAlign = 'center'; bg.textBaseline = 'middle'; }
+  /* Engraved, legible (Dec 31 fix): three passes per line. A dark
+     inset shadow 2 px UP (the groove's shadowed upper wall), a
+     bright highlight 2 px DOWN (light catching the lower lip), and
+     a near-black warm-brown fill on top. Dark on top + light on
+     bottom reads as CARVED IN, never raised. The fill is #171208
+     (~17:1 against the ivory wall and the wash, vs ~4.7:1 for the
+     old #7a6a58 and ~15:1 for the earlier #241d12) so the words read
+     clearly at a glance and when the camera zooms out. The bump
+     canvas gets the same text in solid white, so the groove has
+     real depth. */
   const engrave = (text, x, y, font) => {
     g.font = font;
-    g.fillStyle = '#f5ead6'; g.fillText(text, x, y + 2);
-    g.fillStyle = '#7a6a58'; g.fillText(text, x, y);
+    g.fillStyle = 'rgba(20, 14, 6, 0.75)'; g.fillText(text, x, y - 2);
+    g.fillStyle = '#fffdf6'; g.fillText(text, x, y + 2);
+    g.fillStyle = '#171208'; g.fillText(text, x, y);
+    if (bg) {
+      bg.font = font;
+      bg.fillStyle = '#ffffff'; bg.fillText(text, x, y);
+    }
   };
   const fitFont = (text, weight, startSize, maxWidth) => {
     let size = startSize;
@@ -814,10 +895,12 @@ function drawHeadlinePanel(d) {
   g.letterSpacing = '0px';
   /* Role line: the rotating line, bold. */
   engrave(d.role, 1024, 240, fitFont(d.role, '800', 92, 1900));
-  /* Intro line: the cycling line, regular. The long A line (~100
-     chars) shrinks until it fits 1900 px. */
-  engrave(d.intro, 1024, 380, fitFont(d.intro, '500', 44, 1900));
+  /* Intro line: the cycling line, semi-bold so it reads clearly
+     (the old 500 weight read faint at phone size). The long A line
+     (~100 chars) shrinks until it fits 1900 px. */
+  engrave(d.intro, 1024, 380, fitFont(d.intro, '600', 48, 1900));
   if (state.headlineTexture) state.headlineTexture.needsUpdate = true;
+  if (state.headlineBumpTexture) state.headlineBumpTexture.needsUpdate = true;
 }
 function buildHeadlinePanel() {
   state.headline = new HeadlineManager();
@@ -832,9 +915,25 @@ function buildHeadlinePanel() {
   tex.wrapS = THREE.RepeatWrapping;
   tex.repeat.x = -1; tex.offset.x = 1;
   state.headlineTexture = tex;
+  /* Separate bump canvas (Dec 31 engraving fix): white text on
+     black. The colour canvas cannot also be the bump map — a
+     legible dark letter is too dark to carry a deep groove. The
+     bump texture is mirrored EXACTLY like the colour texture, so
+     the groove aligns with the letters. Bump maps are linear (no
+     sRGB), and a negative bumpScale recesses the white letters
+     into the wall. */
+  const bc = document.createElement('canvas');
+  bc.width = 2048; bc.height = 512;
+  state.headlineBumpCanvas = bc;
+  state.headlineBumpCtx = bc.getContext('2d');
+  const btex = new THREE.CanvasTexture(bc);
+  btex.anisotropy = 4;
+  btex.wrapS = THREE.RepeatWrapping;
+  btex.repeat.x = -1; btex.offset.x = 1;
+  state.headlineBumpTexture = btex;
   const geo = new THREE.CylinderGeometry(9.82, 9.82, 1.9, 64, 1, true, Math.PI - 0.36, 0.72);
   const mat = new THREE.MeshStandardMaterial({
-    map: tex, bumpMap: tex, bumpScale: -0.015,
+    map: tex, bumpMap: btex, bumpScale: -0.04,
     transparent: true, side: THREE.DoubleSide, roughness: 0.7, metalness: 0,
   });
   const panel = new THREE.Mesh(geo, mat);
@@ -848,6 +947,15 @@ function updateHeadlinePanel() {
   /* Hall only: hide inside rooms and the 3D world. */
   state.headlinePanel.visible = !state.lastRoomKey && !state.worldOpen;
   if (!state.headlinePanel.visible) return;
+  /* Touch-drag flicker (Dec 31): a headline redraw re-uploads the
+     colour + bump canvases to the GPU (2048x512 each) — a stall
+     that desyncs the DOM chip layer from the canvas for a frame.
+     During a scramble that is 14 uploads in 700 ms. The headline
+     is decorative while he drags; defer the redraw until the drag
+     ends. The manager keeps its own time, so the panel catches up
+     to the current strings in one redraw — no lost state, no
+     scramble pile-up. */
+  if (state.manDragging || state.floorDrag) return;
   const d = state.headline.display();
   if (d.changed) drawHeadlinePanel(d);
 }
@@ -1013,9 +1121,9 @@ function buildRoadMarkings() {
 
 /* One-line HTML chip labels (Fix 3) — the 3D door plaques keep full names. */
 const CHIP_LABELS = {
-  journey: 'Journey', '3d': '3D', ai: 'AI', coursework: 'Coursework',
-  academic: 'Academic', internship: 'Experience', contact: 'Contact',
-  resume: 'Resume', github: 'GitHub', brain: 'Brain',
+  journey: '🗺️ Journey', '3d': '🎮 3D', ai: '🤖 AI', coursework: '💻 Coursework',
+  academic: '🎓 Academic', internship: '💼 Experience', contact: '✉️ Contact',
+  resume: '📄 Resume', github: '🐙 GitHub', brain: '🧠 Brain',
 };
 
 /* ---------------- mobile overlays: label chips + more-doors hints ---------------- */
@@ -1072,6 +1180,18 @@ function visibleDoors() {
   });
   return out;
 }
+/* Touch-drag flicker (Dec 31): a DOM write that changes nothing
+   still invalidates layout for that subtree. The hint text/hidden
+   flags were written EVERY frame during a drag (the counts only
+   change when a door crosses the frame edge). Write only when the
+   value actually changes. */
+function setHint(el, text) {
+  if (!el) return;
+  if (text === null) { if (!el.hidden) el.hidden = true; return; }
+  if (el.hidden) el.hidden = false;
+  if (el.textContent !== text) el.textContent = text;
+}
+
 function updateOverlays() {
   const chipsBox = $('#doorChips');
   const hintL = $('#hintLeft'), hintR = $('#hintRight');
@@ -1080,10 +1200,10 @@ function updateOverlays() {
   /* Inside a 3D room the hall chips/hints mean nothing — the room
      has its own back button and plaques. Hide them all. */
   if (inRoom()) {
-    chipsBox.style.display = 'none';
-    if (hintL) hintL.hidden = true;
-    if (hintR) hintR.hidden = true;
-    if (pull) pull.hidden = true;
+    if (chipsBox.style.display !== 'none') chipsBox.style.display = 'none';
+    setHint(hintL, null);
+    setHint(hintR, null);
+    setHint(pull, null);
     return;
   }
   /* Throttle (Fix 2): chip positions are re-projected only when the
@@ -1096,7 +1216,13 @@ function updateOverlays() {
      the rect ~12x per pointermove — so the flash lived on. Now every
      projection reads one cached rect (see canvasRect), chips move by
      transform, and the overlap check runs only when the shown set
-     changes: zero layout reads per drag frame. */
+     changes: zero layout reads per drag frame.
+     Dec 31: the overlap check no longer reads rects AT ALL — it
+     computes clearance from the projected centres + widths measured
+     once per chip — and every hint/display/hidden write below is
+     guarded on change, so a drag frame does zero layout-invalidating
+     DOM writes. The remaining per-frame writes are transform-only
+     (compositor thread), which cannot force a sync layout. */
   const nearestGate = nearestDoor();
   const nearestGateKey = nearestGate ? nearestGate.key : null;
   const manMoved = Math.hypot(state.manPos.x - state._chipManX, state.manPos.z - state._chipManZ);
@@ -1114,35 +1240,35 @@ function updateOverlays() {
   /* Label chips: portrait only, repositioned every frame the camera moves,
      hidden when the door leaves the frame. */
   if (state.isPortrait && state.ready) {
-    chipsBox.style.display = 'block';
+    if (chipsBox.style.display !== 'block') chipsBox.style.display = 'block';
     const shown = [];
     state.doors.forEach((d, i) => {
       const chip = state.chips[i];
       if (!chip) return;
       const sp = state.screenPos(d.plaquePos.x, d.plaquePos.y, d.plaquePos.z);
       if (sp.behind || sp.x < 0 || sp.x > vw || sp.y < 0 || sp.y > vh) {
-        chip.el.style.display = 'none';
+        if (chip._shown !== false) { chip.el.style.display = 'none'; chip._shown = false; }
         return;
       }
-      chip.el.style.display = 'block';
-      /* D-6.3: position with transform, not left/top — a transform
-         write is compositor-only and never dirties layout, so no
-         later rect read in this frame can force a sync layout.
-         (The -50% centring from .door-chip is folded in here,
-         because an inline transform overrides the stylesheet's.) */
+      if (chip._shown !== true) { chip.el.style.display = 'block'; chip._shown = true; }
+      /* Chip width for the overlap check, measured ONCE the first
+         time the chip is shown (one layout read per chip per
+         session, never per frame) — the overlap check below then
+         needs no live rect read at all. */
+      if (chip.w === undefined) chip.w = chip.el.offsetWidth || 0;
       chip.el.style.transform = 'translate3d(' + sp.x + 'px,' + sp.y + 'px,0) translate(-50%,-50%)';
-      shown.push({ key: d.key, el: chip.el, x: sp.x });
+      shown.push({ key: d.key, el: chip.el, x: sp.x, w: chip.w });
     });
     /* Overlap check, loud: warn when adjacent chips clear by < 4 px.
        Door 06's two-line chip is relaxed (D-10): ~5 px/side overhang
        allowed, so its pairs only fail on actual overlap.
-       Use visual bounds: getBoundingClientRect accounts for the
-       translate(-50%,-50%) centring; offsetLeft/offsetWidth do not.
-       D-6.3: this runs only when the SET of shown chips changes —
-       measuring every frame during a drag forced a sync layout per
-       chip pair, the other half of the phone flash; the set rarely
-       changes while dragging, and positions alone never create an
-       overlap that was not there a frame ago. */
+       Touch-drag flicker (Dec 31): the old check measured with
+       getBoundingClientRect AFTER the transform writes above — a
+       live rect read after a write forces a synchronous layout per
+       pair, and the shown set changes often while the camera pans
+       during a drag. Now the clearance comes from the projected
+       centres + the cached widths: (next left edge) - (this right
+       edge). No rect read, no forced layout. */
     const shownKeys = shown.map((s) => s.key).join(',');
     let overlap = state.chipOverlap || false;
     if (shownKeys !== state._chipShownKeys) {
@@ -1150,9 +1276,7 @@ function updateOverlays() {
       overlap = false;
       for (let i = 0; i + 1 < shown.length; i++) {
         const a = shown[i], b = shown[i + 1];
-        const aR = a.el.getBoundingClientRect();
-        const bR = b.el.getBoundingClientRect();
-        const clearance = bR.left - aR.right;
+        const clearance = (b.x - b.w / 2) - (a.x + a.w / 2);
         const involves06 = a.key === 'internship' || b.key === 'internship';
         const limit = involves06 ? 0 : 4;
         if (clearance < limit) {
@@ -1164,37 +1288,39 @@ function updateOverlays() {
     }
     state.chipOverlap = overlap;
     /* More-doors hints: live counts of doors not fully in frame in each
-       direction; hidden when none remain that way. */
+       direction; hidden when none remain that way. setHint writes
+       only when the text/visibility actually changes (Dec 31). */
     const vis = visibleDoors();
     if (vis.length && hintL && hintR) {
       const leftN = vis[0], rightN = state.doors.length - 1 - vis[vis.length - 1];
-      if (leftN > 0) {
-        hintL.hidden = false;
-        hintL.textContent = '‹ ' + leftN + ' more door' + (leftN === 1 ? '' : 's');
-      } else hintL.hidden = true;
-      if (rightN > 0) {
-        hintR.hidden = false;
-        hintR.textContent = rightN + ' more door' + (rightN === 1 ? '' : 's') + ' ›';
-      } else hintR.hidden = true;
+      setHint(hintL, leftN > 0 ? '‹ ' + leftN + ' more door' + (leftN === 1 ? '' : 's') : null);
+      setHint(hintR, rightN > 0 ? rightN + ' more door' + (rightN === 1 ? '' : 's') + ' ›' : null);
     } else {
-      if (hintL) hintL.hidden = true;
-      if (hintR) hintR.hidden = true;
+      setHint(hintL, null);
+      setHint(hintR, null);
     }
   } else {
-    chipsBox.style.display = 'none';
-    if (hintL) hintL.hidden = true;
-    if (hintR) hintR.hidden = true;
+    if (chipsBox.style.display !== 'none') chipsBox.style.display = 'none';
+    setHint(hintL, null);
+    setHint(hintR, null);
   }
   /* PULL hint: shown beside the chain whenever the bulb is in frame
      (desktop always; mobile only in the right portion of the pan),
-     always fully inside the viewport. */
+     always fully inside the viewport. Hidden/transform are written
+     only when they change (Dec 31) — the old code wrote them every
+     frame during a drag. */
   if (pull && state.ready) {
     const sp = state.screenPos(CHAIN_HIT.x, 3.9, CHAIN_HIT.z);
     if (!sp.behind && sp.x > 0 && sp.x < vw && sp.y > 0 && sp.y < vh) {
-      pull.hidden = false;
+      if (pull.hidden) pull.hidden = false;
       /* D-6.3: transform, not left/top — compositor-only, no layout. */
-      pull.style.transform = 'translate3d(' + clamp(sp.x + 34, 8, vw - 60) + 'px,' + clamp(sp.y - 6, 8, vh - 20) + 'px,0)';
-    } else {
+      const px = clamp(sp.x + 34, 8, vw - 60), py = clamp(sp.y - 6, 8, vh - 20);
+      if (Math.abs(px - (pull._px === undefined ? -9999 : pull._px)) > 0.5 ||
+          Math.abs(py - (pull._py === undefined ? -9999 : pull._py)) > 0.5) {
+        pull.style.transform = 'translate3d(' + px + 'px,' + py + 'px,0)';
+        pull._px = px; pull._py = py;
+      }
+    } else if (!pull.hidden) {
       pull.hidden = true;
     }
   }
@@ -1204,10 +1330,39 @@ function updateOverlays() {
 function followCamX() {
   return clamp(state.manPos.x - LEAD * state.camDir, CAMX_MIN, CAMX_MAX);
 }
-function applyMobileCamera() {
+/* Mobile follow (Dec 31 flicker fix): NEVER hard-set the camera in
+   the tick. The old code replaced the camera position and look
+   outright every frame — and the safety clamps (enforceMinDistance,
+   keepManInFrame) then pushed them back. Next frame the follow
+   reset them again. At a clamp boundary (man near the 3.8 m line,
+   or at the 80% frame edge) the clamps engaged on alternating
+   frames, so the camera/look jumped between two states at 60 Hz:
+   the whole scene shook frame to frame, while any single still
+   frame looked clean (that is why his screenshots are clean and
+   the bug only shows in motion, and why the laptop — whose follow
+   lerps — is fine). The reset also made keepManInFrame useless on
+   mobile: its look adjustment was discarded every frame, so it
+   could never accumulate. Now the follow LERPS position and look
+   toward the follow target (same easing as camX), so a clamp's push
+   persists and the camera converges instead of alternating.
+   snap=true is only for the initial framing and resize-when-idle,
+   never mid-drag. */
+function applyMobileCamera(snap, dt) {
   const cam = state.camera;
-  cam.position.set(state.camX, MOB_Y, MOB_Z);
-  state.camLook = new THREE.Vector3(state.camX, MOB_LOOK_Y, MOB_LOOK_Z);
+  if (!state.camLook) state.camLook = new THREE.Vector3(state.camX, MOB_LOOK_Y, MOB_LOOK_Z);
+  if (snap) {
+    cam.position.set(state.camX, MOB_Y, MOB_Z);
+    state.camLook.set(state.camX, MOB_LOOK_Y, MOB_LOOK_Z);
+  } else {
+    const im = state.managers ? state.managers.input : null;
+    const k = im ? im.followEase(dt, Math.min(1, dt * 5)) : Math.min(1, dt * 5);
+    cam.position.x += (state.camX - cam.position.x) * k;
+    cam.position.y += (MOB_Y - cam.position.y) * k;
+    cam.position.z += (MOB_Z - cam.position.z) * k;
+    state.camLook.x += (state.camX - state.camLook.x) * k;
+    state.camLook.y += (MOB_LOOK_Y - state.camLook.y) * k;
+    state.camLook.z += (MOB_LOOK_Z - state.camLook.z) * k;
+  }
   cam.lookAt(state.camLook);
 }
 /* Camera distance clamp (Phase 1, priority 7) — owned by the
@@ -1234,12 +1389,29 @@ function layoutCamera(initial) {
   cam.aspect = w / h;
   cam.fov = inRoom() ? (portrait ? ROOM_FOV_MOB : ROOM_FOV_DESK) : (portrait ? MOB_FOV : DESK_FOV);
   cam.updateProjectionMatrix();
-  state.renderer.setSize(w, h);
-  refreshCanvasRect(); /* D-6.3: the rect changed with the resize */
-  if (initial || (!state.opening && !state.camAnim && !state.worldOpen && !state.lastRoomKey)) {
+  /* Touch-drag flicker (Dec 31): on a phone, window.resize fires
+     when the browser chrome (URL bar) shows/hides — and a touch-drag
+     scroll attempt hides it. renderer.setSize reallocates the WebGL
+     drawing buffer and clears it: a blank frame flashes (the
+     strobe). The URL-bar animation fires a burst of resizes that
+     all end at the same size, so only ever resize when the size
+     ACTUALLY changed since the last layout. The aspect/fov above
+     are cheap and always applied; the buffer realloc is not. */
+  const last = state._lastLayoutSize;
+  if (!last || last.w !== w || last.h !== h) {
+    state._lastLayoutSize = { w, h };
+    state.renderer.setSize(w, h);
+    refreshCanvasRect(); /* D-6.3: the rect changed with the resize */
+  }
+  /* Never snap the mobile camera while a drag is in flight: the
+     tick's follow owns the camera then, and a resize mid-drag would
+     jump it under the held finger (the shake). The follow re-centres
+     on the next tick anyway. */
+  const dragging = state.manDragging || state.floorDrag || state.chainDrag;
+  if (initial || (!dragging && !state.opening && !state.camAnim && !state.worldOpen && !state.lastRoomKey)) {
     if (portrait) {
       if (!state.panHold) state.camX = followCamX();
-      applyMobileCamera();
+      applyMobileCamera(true);
     } else if (initial) {
       cam.position.copy(CAM_HOME);
       state.camLook = new THREE.Vector3().copy(CAM_LOOK);
@@ -1592,6 +1764,55 @@ function bindInteraction() {
      dragged to (and the clamped corner sent him to the wrong door, or
      through a leaf). Floor clicks/drags and mouse-follow keep the
      floor plane. */
+  /* Tap-to-open (Dec 31): the door the pointer ray hits (leaf, frame
+     or plaque), or null. The hall pointerdown never tested this — it
+     only ever raycast the floor, so a tap on a door's plaque or upper
+     leaf (whose ray points up and never meets the floor) did nothing
+     at all. The ray is the one set from the pointer just before this
+     is called. */
+  function doorRayHit() {
+    if (!state.doors.length) return null;
+    const hits = ray.intersectObjects(state.doors.map((d) => d.group), true);
+    if (!hits.length) return null;
+    let o = hits[0].object;
+    while (o) {
+      for (const d of state.doors) if (d.group === o) return d;
+      o = o.parent;
+    }
+    return null;
+  }
+  /* Tap-to-open (Dec 31): resolve a pointerdown as a door tap — walk
+     to that door's approach point and latch the snap to it, so the
+     tick's dwell opens it on arrival. */
+  function resolveDoorTap(d, px, py) {
+    const n = new THREE.Vector3(-Math.sin(d.angle), 0, Math.cos(d.angle));
+    const ap = d.pos.clone().addScaledVector(n, 1.0);
+    state.snapLatch = d; state.latchPointer = { x: px, y: py };
+    state.manTarget.set(clamp(ap.x, -7, 7), 0, clamp(ap.z, MAN_Z_MIN, 6));
+    state.walking = true;
+    unlockCheck();
+  }
+  /* Tap-to-open (Dec 31): resolve a pending pointerdown that has
+     stayed still for 250 ms as a HOLD — walk the man to the door or
+     floor it recorded (a hold on the floor at a door's base, or on a
+     door the man occludes, must move him). A tap resolves at
+     pointerup instead. Stored on state so the tick can call it — the
+     tick is outside this closure. Also called from pointermove, so a
+     hold resolves on the next jitter event even before the tick. */
+  function resolvePendingHold() {
+    const pp = state.pendingPointer;
+    if (!pp || performance.now() - pp.t <= 250) return;
+    state.pendingPointer = null;
+    if (pp.door) resolveDoorTap(pp.door, pp.x, pp.y);
+    else if (pp.floor) {
+      state.floorDrag = true;
+      setWalkTarget({ clientX: pp.x, clientY: pp.y }, false);
+    }
+    /* A hold on the man alone (no door or floor behind him): nothing
+       — he is already there. */
+  }
+  state._resolvePendingHold = resolvePendingHold;
+
   function setWalkTarget(e, useDragOff) {
     const p = useDragOff ? chestPoint(e) : floorPoint(e);
     if (!p) return;
@@ -1621,6 +1842,26 @@ function bindInteraction() {
       unlockCheck();
       return;
     }
+    /* Tap-to-open (Dec 31): screen-space retarget dead zone. A held
+       finger that has not moved does not re-issue a walk target —
+       the camera follow pans the scene under a still finger, so the
+       floor point under it sweeps across the hall and the man chases
+       a moving target forever (that is how an 8 s hold on the floor
+       at a door's base walked him to the next door's gap instead of
+       to the door). The anchor is the pointerdown point and only
+       moves when a real re-target happens (the pointer moved
+       > 15 px from it). A 3 px threshold fails: the ±2 px hold
+       jitter is measured against a jittered last-retarget point, so
+       it re-targets constantly and the anchor walks away. With 15 px
+       the jitter can never trigger a re-target, so the target stays
+       put through a hold; a real drag moves > 15 px at once and
+       re-targets normally. Only suppresses re-targets — the first
+       target (walking false) always goes through. */
+    if (state.walkAnchor && state.walking &&
+        Math.hypot(e.clientX - state.walkAnchor.x, e.clientY - state.walkAnchor.y) < 15) {
+      return;
+    }
+    state.walkAnchor = { x: e.clientX, y: e.clientY };
     const rect = canvasRect(); /* D-6.3: cached rect, not a live read per move */
     const snapR = Math.max(30, rect.width * 0.06);
     let snapDoor = null, snapD = snapR;
@@ -1630,23 +1871,54 @@ function bindInteraction() {
       const dd = Math.hypot(sp.x - e.clientX, sp.y - e.clientY);
       if (dd < snapD) { snapD = dd; snapDoor = d; }
     }
-    /* Snap latch (D-6.1 rework): once the pointer is within snapR of a
-       door, the target is that door's approach point and STAYS it. The
-       latch is anchored on the POINTER's position at latch time, not on
-       the door's screen position: the camera follow pans the scene
-       under a held finger, so the door slides away from the pointer on
-       screen and a screen-distance latch releases at once. The pointer
-       itself does not move during a hold (jitter only), so the latch
-       holds; it releases when the pointer moves > 20 px from the anchor
-       (the user actively drags away) or the drag ends. A sweep releases
-       within ~1-2 ticks, so it still cannot dwell a door open. Engage
-       only when no latch is held: re-setting every tick lets the latch
+    /* The raw implied target (where the pointer is actually pointing
+       in the world), before any snap: the latch release below is
+       measured against it, and the world-space snap uses it. */
+    const ox0 = useDragOff ? state.dragOff.x : 0;
+    const oz0 = useDragOff ? state.dragOff.z : 0;
+    const rx0 = clamp(p.x + ox0, -7, 7), rz0 = clamp(p.z + oz0, MAN_Z_MIN, 6);
+    /* World-space door snap (Dec 31 tap-to-open): the screen-space
+       snap only fires when the pointer is within 30 px of a door's
+       y=1.2 projection — but during a man-drag the pointer sits on
+       the man, not on the door, and the camera pan slides the doors
+       under the finger, so the drag overshoots onto a neighbour
+       (a drag to Experience opened Contact). If the walk target
+       itself is within 1.2 m of a door, the man is heading for that
+       door: snap the target to its approach point and latch it, so
+       the drag catches the intended door instead of sliding past it.
+       A sweep releases the latch at once (see below), so passing a
+       door still cannot dwell it open. */
+    if (!snapDoor) {
+      let near = null, nearD = 1.2;
+      for (const d of state.doors) {
+        const dd = Math.hypot(rx0 - d.pos.x, rz0 - d.pos.z);
+        if (dd < nearD) { nearD = dd; near = d; }
+      }
+      if (near) snapDoor = near;
+    }
+    /* Snap latch (D-6.1 rework, release reworked Dec 31 tap-to-open):
+       once the pointer is within snapR of a door, the target is that
+       door's approach point and STAYS it. The latch is anchored on
+       the POINTER's position at latch time, not on the door's screen
+       position: the camera follow pans the scene under a held finger,
+       so the door slides away from the pointer on screen and a
+       screen-distance latch releases at once. The pointer itself does
+       not move during a hold (jitter only), so the latch holds. It
+       releases when the pointer's implied WORLD target has moved
+       > 1.5 m from the latched door — measured in the world, so the
+       camera pan cannot release it mid-drag (the old 20 px anchor
+       rule released it while the user was still dragging TO the
+       door, and the man slid onto a neighbour). A neighbour is
+       1.44 m away, so 1.5 m is the boundary between doors: dragging
+       away deliberately releases it, and a sweep releases within
+       ~1-2 ticks, so it still cannot dwell a door open. Engage only
+       when no latch is held: re-setting every tick lets the latch
        switch to whatever door the camera slides under the fixed
        pointer (that is how a drag to Contact ended up at Brain). */
     if (snapDoor) {
       if (!state.snapLatch) { state.snapLatch = snapDoor; state.latchPointer = { x: e.clientX, y: e.clientY }; }
     } else if (state.snapLatch && state.latchPointer &&
-               Math.hypot(e.clientX - state.latchPointer.x, e.clientY - state.latchPointer.y) > 20) {
+               Math.hypot(rx0 - state.snapLatch.pos.x, rz0 - state.snapLatch.pos.z) > 1.5) {
       state.snapLatch = null; state.latchPointer = null;
     }
     if (state.snapLatch) snapDoor = state.snapLatch;
@@ -1728,6 +2000,10 @@ function bindInteraction() {
     state.panHold = false;
     state.panTarget = null;
     state.walking = false;
+    /* Tap-to-open (Dec 31): record the pointer and the anchor, so a
+       tap has a pointer position even with no pointermove. */
+    state.lastPointer = { x: e.clientX, y: e.clientY };
+    state.walkAnchor = { x: e.clientX, y: e.clientY };
     setNDC(e);
     ray.setFromCamera(ndc, state.camera);
     if (ray.intersectObject(chainHit, false).length) {
@@ -1735,23 +2011,27 @@ function bindInteraction() {
       el.setPointerCapture(e.pointerId);
       return;
     }
-    manHit.position.copy(state.manPos); manHit.position.y = 0.8;
-    if (ray.intersectObject(manHit, false).length ||
-        ray.intersectObject(state.man, true).length) {
-      state.manDragging = true;
-      el.setPointerCapture(e.pointerId);
-      /* D-6.1 rework: the grab offset is captured on the CHEST plane,
-         so the man follows the finger 1:1. The floor plane put the
-         offset ~8 m out (a perspective artifact). */
-      const p = chestPoint(e);
-      if (p) state.dragOff.set(state.manPos.x - p.x, 0, state.manPos.z - p.z);
-      return;
-    }
-    /* Click / tap on the floor (Fix 2): he walks there on his own.
-       A drag on the floor keeps retargeting him (pointermove below). */
+    /* Tap-to-open (Dec 31): DEFERRED GRAB — do not decide man-vs-door
+       here. The man stands almost exactly on the camera-to-centre-door
+       line, so a tap on a centre door (or on the floor at its base)
+       is also a tap on the man: the old code tested the 1.1 m man
+       sphere first and swallowed the tap as a "man grab" that never
+       moved him (and a tap on the plaque did nothing at all, because
+       its ray points up and never meets the floor). So pointerdown
+       only RECORDS what the ray hit and waits: a drag (the pointer
+       moves > 8 px) resolves it as a grab, a tap (pointerup) or a
+       250 ms hold (the tick) resolves it as a door/floor tap. The
+       man test here is his visible meshes, not the fat sphere — the
+       sphere is what swallowed the taps. */
+    const doorHit = doorRayHit();
+    const manHitNow = state.man ? ray.intersectObject(state.man, true).length > 0 : false;
+    const fp = floorPoint(e);
+    state.pendingPointer = {
+      x: e.clientX, y: e.clientY, t: performance.now(),
+      door: doorHit, man: manHitNow,
+      floor: fp ? { x: fp.x, z: fp.z } : null,
+    };
     el.setPointerCapture(e.pointerId);
-    state.floorDrag = true;
-    setWalkTarget(e, false);
   });
 
   el.addEventListener('pointermove', (e) => {
@@ -1764,6 +2044,35 @@ function bindInteraction() {
       if (dy > 34) state.chainDrag.pulled = true;
       const k = (dy / 52) * 0.3;
       state.chainMeshes.forEach((m, i) => { m.position.y = state.chainBaseY[i] - k; });
+      return;
+    }
+    /* Tap-to-open (Dec 31): a pending pointerdown resolves as a drag
+       once the pointer has moved > 8 px — on the man it is a man drag
+       (chest plane, grab offset from the pointerdown point), otherwise
+       a floor drag. Until then the pointer is still (a tap or a hold)
+       and nothing is decided, so a tap on a door the man occludes is
+       not stolen as a grab. */
+    if (state.pendingPointer) {
+      const pp = state.pendingPointer;
+      if (Math.hypot(e.clientX - pp.x, e.clientY - pp.y) > 8) {
+        state.pendingPointer = null;
+        if (pp.man) {
+          state.manDragging = true;
+          /* D-6.1 rework: the grab offset is captured on the CHEST
+             plane, so the man follows the finger 1:1. The floor plane
+             put the offset ~8 m out (a perspective artifact). */
+          const cp = chestPoint({ clientX: pp.x, clientY: pp.y });
+          if (cp) state.dragOff.set(state.manPos.x - cp.x, 0, state.manPos.z - cp.z);
+          setWalkTarget(e, true);
+        } else {
+          state.floorDrag = true;
+          setWalkTarget(e, false);
+        }
+      } else {
+        /* Still (a tap or a hold): a 250 ms hold resolves now, on the
+           next jitter event. */
+        resolvePendingHold();
+      }
       return;
     }
     if (state.manDragging) { setWalkTarget(e, true); return; }
@@ -1825,26 +2134,43 @@ function bindInteraction() {
        A door also opens on drop (endDrag -> checkDoors(true)). */
   });
 
-  function endDrag() {
+  function endDrag(isCancel) {
     if (state.chainDrag) {
       const pulled = state.chainDrag.pulled;
       state.chainDrag = null;
       if (pulled) toggleLight();
       return;
     }
+    /* Tap-to-open (Dec 31): a pending pointerdown resolves as a TAP
+       on pointerup — a door behind the pointer opens, a floor point
+       walks him there, a tap on the man alone does nothing. A
+       pointercancel just drops it (the browser took the gesture). */
+    if (state.pendingPointer) {
+      const pp = state.pendingPointer;
+      state.pendingPointer = null;
+      state.walkAnchor = null;
+      if (!isCancel) {
+        if (pp.door) resolveDoorTap(pp.door, pp.x, pp.y);
+        else if (pp.man) { /* a tap on the man alone: nothing, as live */ }
+        else if (pp.floor) setWalkTarget({ clientX: pp.x, clientY: pp.y }, false);
+      }
+      return;
+    }
     if (state.floorDrag) {
       /* He keeps walking to the last target on his own (tick's walking
          branch stops him on arrival, then the dwell opens the door). */
       state.floorDrag = false;
+      state.walkAnchor = null;
       return;
     }
     if (!state.manDragging) return;
     state.manDragging = false;
     state.snapLatch = null; state.latchPointer = null;
+    state.walkAnchor = null;
     checkDoors(true);
   }
-  el.addEventListener('pointerup', endDrag);
-  el.addEventListener('pointercancel', endDrag);
+  el.addEventListener('pointerup', () => endDrag(false));
+  el.addEventListener('pointercancel', () => endDrag(true));
 
   const backBtn = $('#world3dBack');
   if (backBtn) backBtn.addEventListener('click', () => {
@@ -1970,36 +2296,36 @@ function checkDoors(dropped) {
     state.dwellPointer = state.lastPointer ? { ...state.lastPointer } : null;
     return;
   }
-  /* Windowed dwell (D-6.1 rework): the man must stay within 0.08 m of
-     a smoothed centre (alpha 0.15/tick, ~100 ms time constant) for
-     220 ms, and the pointer must stay within 10 px of where the dwell
-     started. The old per-tick _movedThisTick < 0.01 gate was
-     jitter-fragile: a held touch pointer jitters ±1-3 px at 60-120 Hz,
-     which at a door's depth is ~0.015 m/tick of man movement — above
-     the gate — so the dwell reset every tick. Jitter oscillates around
-     a fixed point (the smoothed centre barely moves), while a real walk
+  /* Windowed dwell (D-6.1 rework, loosened Dec 31 tap-to-open): the
+     man must stay within 0.12 m of a smoothed centre (alpha
+     0.15/tick, ~100 ms time constant) for 180 ms, and the pointer
+     must stay within 25 px of where the dwell started. The tighter
+     D-6.1 bounds (0.08 m / 10 px / 220 ms) reset the clock on a real
+     finger's hold drift and on the man's settling steps, so a door
+     never opened on a held phone. Jitter oscillates around a fixed
+     point (the smoothed centre barely moves), while a real walk
      drags the centre behind him (steady-state lag at a 1.5 m/s sweep
-     is ~0.14 m > 0.08, so the clock resets) and a sweep moves the
-     pointer ~15-23 px in 220 ms (also resets). A drop opens only if
-     the dwell was already running for that door (dwellKey set) — a
-     bare drop with no dwell still only arms it. */
+     is ~0.14 m > 0.12, so the clock resets) and a sweep moves the
+     pointer far more than 25 px in 180 ms (also resets). A drop opens
+     only if the dwell was already running for that door (dwellKey
+     set) — a bare drop with no dwell still only arms it. */
   const c = state.dwellCentre;
   if (c) {
     c.x += (state.manPos.x - c.x) * 0.15;
     c.z += (state.manPos.z - c.z) * 0.15;
-    if (Math.hypot(state.manPos.x - c.x, state.manPos.z - c.z) > 0.08) {
+    if (Math.hypot(state.manPos.x - c.x, state.manPos.z - c.z) > 0.12) {
       state.dwellSince = performance.now();
       return;
     }
   }
   if (state.lastPointer && state.dwellPointer &&
       Math.hypot(state.lastPointer.x - state.dwellPointer.x,
-                 state.lastPointer.y - state.dwellPointer.y) > 10) {
+                 state.lastPointer.y - state.dwellPointer.y) > 25) {
     state.dwellSince = performance.now();
     state.dwellPointer = { ...state.lastPointer };
     return;
   }
-  if (performance.now() - state.dwellSince > 220 || dropped) {
+  if (performance.now() - state.dwellSince > 180 || dropped) {
     state.dwellKey = null; state.dwellCentre = null; state.dwellPointer = null;
     openDoor(d);
   }
@@ -2315,6 +2641,10 @@ function startRoomPoll() {
 function tick(dtOverride) {
   const dt = dtOverride !== undefined ? dtOverride : Math.min(state.clock.getDelta(), 0.05);
   refreshCanvasRect(); /* D-6.3: one rect read per frame for every projection */
+  /* Tap-to-open (Dec 31): a pointerdown that stays still for 250 ms
+     is a HOLD — resolvePendingHold (owned by bindInteraction, stored
+     on state) walks the man to the door/floor it recorded. */
+  if (state._resolvePendingHold) state._resolvePendingHold();
   state.elapsed = (state.elapsed || 0) + dt; /* accumulated time for room onTick bobbing */
   if (!state.camLook) state.camLook = new THREE.Vector3().copy(CAM_LOOK);
 
@@ -2562,7 +2892,7 @@ function tick(dtOverride) {
       const target = followCamX();
       state.camX += (target - state.camX) * (im ? im.followEase(dt, Math.min(1, dt * 5)) : Math.min(1, dt * 5));
     }
-    applyMobileCamera();
+    applyMobileCamera(false, dt);
     enforceCameraDistance();
     keepManInFrame();
   }

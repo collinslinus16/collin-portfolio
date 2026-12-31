@@ -1,13 +1,19 @@
-/* headline-manager.js — the rotating hall headline (Dec 31, D-6.4).
+/* headline-manager.js — the rotating hall headline (Dec 31, D-6.4;
+ * grammar + engraving fix, Dec 31).
  *
  * The user's direction: the sub-line goes; the main line becomes a
- * ROTATING line — "I'm Collin, a developer" cycling through his real
- * roles only — with a code-style letter-change effect (letters cycle
- * like code and settle into the real word); the intro line also
- * cycles between the two lines; the text is engraved INTO the curved
- * hall wall (a 3D wall panel in hall3d.js), not floating HTML; hall
- * only, never inside rooms; no school name anywhere; no GPA in the
- * headline.
+ * ROTATING line — one correct standalone sentence per role, his own
+ * phrasing ("I'm a developer, I'm a this, I'm a this") — with a
+ * code-style letter-change effect (letters cycle like code and
+ * settle into the real word); the intro line also cycles between
+ * the two lines; the text is engraved INTO the curved hall wall (a
+ * 3D wall panel in hall3d.js), not floating HTML; hall only, never
+ * inside rooms; no school name anywhere; no GPA in the headline.
+ *
+ * The rotating line is a FULL sentence for every role — "I'm a
+ * developer", "I'm in the cloud" — never a fragment after "I'm
+ * Collin, " ("I'm Collin, in cloud" is wrong). His name is the
+ * static NAME_LINE above the rotating line, not part of it.
  *
  * DOM-free and Node-testable: the manager only computes display
  * strings for a given time. hall3d.js draws them on the wall panel's
@@ -26,17 +32,18 @@
  * random characters different. Spaces in the target are never
  * scrambled — they are structural.
  */
-export const ROLE_PREFIX = "I'm Collin, ";
+/* Each role is a complete sentence, his own phrasing — never a
+   fragment. "I'm in the cloud" (with "the"); "I'm in IT support". */
 export const ROLES = [
-  'a developer',
-  'a tech creator',
-  'a system technician',
-  'in cloud',
-  'in cybersecurity',
-  'in IT support',
+  "I'm a developer",
+  "I'm a tech creator",
+  "I'm a system technician",
+  "I'm in the cloud",
+  "I'm in cybersecurity",
+  "I'm in IT support",
 ];
 export const INTRO_LINES = [
-  'Computer Systems Technician student in Toronto — explore my work through my ten doors ahead',
+  'Computer Systems Technician student in Toronto — explore my work through the ten doors ahead',
   'Welcome to my portfolio',
 ];
 export const NAME_LINE = 'COLLIN LINUS BACHWA';
@@ -68,21 +75,28 @@ function mulberry32(seed) {
   };
 }
 /* One scramble step: the display string for `target` at `progress`
-   (0..1) with the given `seed` and `frame`. The first
-   floor(progress * len) characters are the target's; the rest are
-   code characters (spaces stay spaces). At progress 1 the output is
-   exactly the target; at progress 0 no target character is revealed
-   (except spaces). Pure: same inputs, same output. */
+   (0..1) with the given `seed` and `frame`. Words reveal WHOLE, in
+   order (Dec 31): a partial word mid-scramble reads as a broken
+   word ("create" without "tech"). A word is revealed only once the
+   progress has passed its last character; before that the whole
+   word is code characters. Spaces stay spaces — they are
+   structural. At progress 1 the output is exactly the target; at
+   progress 0 no target character is revealed (except spaces).
+   Pure: same inputs, same output. */
 export function scrambleStep(target, progress, seed, frame) {
   const p = Math.max(0, Math.min(1, progress));
-  const reveal = Math.floor(p * target.length);
-  if (reveal >= target.length) return target;
+  if (p >= 1) return target;
   const rng = mulberry32((seed ^ Math.imul(frame + 1, 2654435761)) >>> 0);
+  const revealUpTo = p * target.length;
   let out = '';
-  for (let i = 0; i < target.length; i++) {
-    if (i < reveal) out += target[i];
-    else if (target[i] === ' ') out += ' ';
-    else out += SCRAMBLE_CHARS[Math.floor(rng() * SCRAMBLE_CHARS.length)];
+  let i = 0;
+  while (i < target.length) {
+    if (target[i] === ' ') { out += ' '; i++; continue; }
+    let j = i;
+    while (j < target.length && target[j] !== ' ') j++;
+    if (revealUpTo >= j) out += target.slice(i, j);
+    else for (let k = i; k < j; k++) out += SCRAMBLE_CHARS[Math.floor(rng() * SCRAMBLE_CHARS.length)];
+    i = j;
   }
   return out;
 }
@@ -138,7 +152,9 @@ export class HeadlineManager {
     const rolePhrase = scrambleStep(
       ROLES[this.roleIndex], roleProgress,
       hashSeed(ROLES[this.roleIndex], 'role' + this.roleIndex), roleFrame);
-    const role = ROLE_PREFIX + rolePhrase;
+    /* The rotating line IS the full sentence (rolePhrase) — no
+       "I'm Collin, " prefix: his name is the static line above. */
+    const role = rolePhrase;
     const intro = scrambleStep(
       INTRO_LINES[this.introIndex], introProgress,
       hashSeed(INTRO_LINES[this.introIndex], 'intro' + this.introIndex), introFrame);
