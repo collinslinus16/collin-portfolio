@@ -2017,7 +2017,7 @@ function tick(dtOverride) {
      looks at the benches, panning sideways with the man so all four
      workstations stay reachable. Frozen while a bench card is open.
      Near the door it swings back through the doorway and turns onto the
-     man, so he stays in frame all the way to the exit mat — he must
+     man, so he stays in frame all the way to the exit runner — he must
      never walk out of view unseen on the way out. The swing passes
      through the doorway opening (camera drops to y 1.9), never through
      the lintel above it. */
