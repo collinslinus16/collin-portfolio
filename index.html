@@ -28,6 +28,11 @@
        below stays hidden until WebGL fails (then bail() shows it); the 3D
        canvas fades in once it has drawn its first real frame. -->
   <div id="hallLoading" role="status">Entering the hall</div>
+  <!-- Asset failure retry (Phase 3, AssetManager): shown only when a
+       room asset fails to load. A sibling of #hallLoading, not inside
+       it — the manager replaces the loading line's text, which would
+       wipe a child button. -->
+  <button id="loadRetry" type="button" hidden>Try again</button>
   <div id="gl" aria-hidden="true"></div>
   <div class="wall"></div>
 
@@ -76,6 +81,9 @@
   <!-- mobile hall overlays (3D hall only): HTML door label chips, projected
        over each visible door's plaque, plus more-doors hints at the edges -->
   <div id="doorChips" aria-hidden="true"></div>
+  <!-- Keyboard door-select focus label (Phase 3, D-16): the focused
+       door's name, shown over its plaque until Enter walks him there. -->
+  <div id="doorFocus" aria-live="polite" hidden></div>
   <div id="moreHints">
     <button id="hintLeft" type="button" hidden></button>
     <button id="hintRight" type="button" hidden></button>
@@ -538,7 +546,7 @@ ORDER BY grade;</pre>
   <button class="cdback">&larr; cd .. &middot; Back to the Hall</button>
 </section>
 
-<script src="app.js"></script>
+<script type="module" src="app.js"></script>
 <script type="module" src="hall3d.js"></script>
 </body>
 </html>

@@ -3,8 +3,23 @@
    Web Animations API (step-through + chain snap) + Web Audio + device sensors.
    Real content in data/*.json; visitor progress in LocalStorage.
    Plain static site — no backend, no service worker, no PWA.
-   The drivable 3D world (Three.js / WebGL) lives at /3d/. */
-"use strict";
+   The drivable 3D world (Three.js / WebGL) lives at /3d/.
+   Phase 3 (Dec 31, 2026): the eleven shared managers (spec §4.3,
+   js/managers/) are the single authoritative system. This file keeps
+   three jobs only: the HTML room panels' CONTENT (the text shown
+   when using an object inside a scene — it owns no character,
+   camera, door or room state), the data rendering through the
+   DataManager, and the Brain audio through the AudioManager. The
+   CSS hall below (walker, doors, bulb) is the separate accessible
+   2D fallback for no-WebGL only: it duplicates movement/door logic
+   in DOM form because the 3D engine is absent, and it must never
+   claim the 3D environment is working when it is not. */
+/* DataManager + AudioManager are imported directly — never the
+   managers barrel: the barrel pulls in three.js, and this file loads
+   on every page load including the no-WebGL fallback path, where the
+   3D engine must never load. */
+import { dataManager } from './js/managers/data-manager.js';
+import { AudioManager } from './js/managers/audio-manager.js';
 
 /* ================= data ================= */
 const DOORS = [
@@ -33,18 +48,15 @@ window.PORTFOLIO = {
 
 /* Real content lives in data/*.json (grades, journey stations, GitHub snapshot).
    Static site, no backend: the JSON is fetched at boot and rendered into the rooms.
-   If a fetch fails, the room shows a note instead of invented content. */
+   The DataManager is the one read path (Phase 3) — one fetch per file per
+   page load, shared with the hall's Coursework bench. A null file renders
+   its honest "could not load" note — never invented content. */
 let DATA = { grades: null, journey: null, github: null };
 async function loadData() {
-  try {
-    const [grades, journey, github] = await Promise.all([
-      fetch("data/grades.json").then((r) => r.json()),
-      fetch("data/journey.json").then((r) => r.json()),
-      fetch("data/github.json").then((r) => r.json()),
-    ]);
-    DATA = { grades, journey, github };
-  } catch (e) {
-    console.error("Portfolio data failed to load:", e);
+  const loaded = await dataManager.loadAll();
+  DATA = loaded;
+  if (!loaded.grades && !loaded.journey && !loaded.github) {
+    console.error("Portfolio data failed to load.");
     const art = $("#journeyArtifact");
     if (art) art.innerHTML = "<b>Could not load the map.</b><span>Check your connection and reload.</span>";
     const gt = $("#ghTotal");
@@ -577,34 +589,28 @@ function stopGame() { if (game) game.running = false; }
 
 /* ================= My Brain: Bengicela player + visualiser ================= */
 let audioCtx = null, analyser = null, vizRaf = 0;
-/* The Brain preview URL lives in BRAIN.preview (app.js top) and is set
-   on the audio element only when the visitor actually enters the Brain
-   room or presses Play — never at hall load (Phase 1, D-08/E8: zero
-   audio requests until the visitor chooses to play). */
-function ensureBrainSrc() {
-  const a = $("#brainAudio");
-  if (a && !a.getAttribute('src')) a.src = BRAIN.preview;
+/* Brain audio goes through the AudioManager (Phase 3): no src until
+   the visitor chooses (entering the Brain room, or pressing Play),
+   real play/pause state read from the element, fades that cancel
+   cleanly. The preview URL lives in BRAIN.preview and is passed in —
+   the manager never hardcodes it. Entering the Brain room is the
+   visitor's choice to hear it; the hall itself never requests audio. */
+let brainAudio = null;
+function getBrainAudio() {
+  if (!brainAudio) brainAudio = new AudioManager($("#brainAudio"));
+  return brainAudio;
 }
 function brainEnter() {
-  ensureBrainSrc();
-  const a = $("#brainAudio");
-  a.volume = 0;
-  a.play().catch(() => {});
-  const ramp = setInterval(() => {
-    if (a.paused) { clearInterval(ramp); return; }
-    a.volume = Math.min(0.55, a.volume + 0.05);
-    if (a.volume >= 0.55) clearInterval(ramp);
-  }, 90);
-  $("#brainPlay").textContent = "⏸ Pause";
-  startViz();
+  getBrainAudio().fadeInAndPlay(BRAIN.preview, 0.55).then((started) => {
+    if (started) startViz();
+    const btn = $("#brainPlay");
+    if (btn) btn.textContent = started ? "⏸ Pause" : "▶ Play";
+  });
 }
 function brainLeave() {
-  const a = $("#brainAudio");
-  const ramp = setInterval(() => {
-    a.volume = Math.max(0, a.volume - 0.08);
-    if (a.volume <= 0) { a.pause(); clearInterval(ramp); }
-  }, 90);
-  $("#brainPlay").textContent = "▶ Play";
+  getBrainAudio().fadeOutAndPause();
+  const btn = $("#brainPlay");
+  if (btn) btn.textContent = "▶ Play";
   cancelAnimationFrame(vizRaf);
 }
 function startViz() {
@@ -915,10 +921,10 @@ function init() {
   positionWalker();
   const playBtn = $("#brainPlay");
   if (playBtn) playBtn.addEventListener("click", () => {
-    const a = $("#brainAudio");
-    ensureBrainSrc();
-    if (a.paused) { a.play().catch(() => {}); playBtn.textContent = "⏸ Pause"; startViz(); }
-    else { a.pause(); playBtn.textContent = "▶ Play"; }
+    getBrainAudio().toggle(BRAIN.preview).then((playing) => {
+      playBtn.textContent = playing ? "⏸ Pause" : "▶ Play";
+      if (playing) startViz();
+    });
   });
   const audio = $("#brainAudio");
   if (audio) audio.addEventListener("timeupdate", () => {

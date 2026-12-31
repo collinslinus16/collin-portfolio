@@ -10,7 +10,15 @@
    Phase 1 build (Dec 31, 2026) — approved hall per revised-design.md:
    desktop camera FOV 44, panning mobile camera, stain-dominant materials,
    door-template repair (leaf 2.05 m, centred), lazy HDRI, HTML label chips
-   and more-doors hints on portrait. */
+   and more-doors hints on portrait.
+   Phase 3 (Dec 31, 2026) — the eleven shared managers (spec §4.3,
+   js/managers/): ONE authoritative system. This file is the hall's
+   presentation + animation; the managers own the state — doors,
+   rooms, camera rules, input, interaction, assets, data. The HTML
+   room panels (app.js) are only the text shown when using an object
+   inside a scene; they own no character, camera, door or room state.
+   The CSS hall (app.js walker) stays a separate accessible 2D
+   fallback that never interferes with the 3D experience. */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
@@ -20,6 +28,13 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
    them for every room. See PHYSICS-DECISION.md for the Rapier-vs-
    analytic justification. */
 import { CollisionWorld, CharacterController } from './collision.js';
+/* Phase 3: the eleven shared managers — the single authoritative system
+   (spec §4.3). CharacterController + CollisionWorld are re-exported by
+   the barrel from collision.js; the rest live in js/managers/. */
+import {
+  CameraManager, DoorController, RoomManager, WorldManager,
+  InputManager, InteractionManager, AssetManager, dataManager,
+} from './js/managers/index.js';
 
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -98,7 +113,7 @@ const state = {
   opening: null, /* {key, stage, t} door currently opening */
   lockedKey: null, lockedPos: new THREE.Vector3(),
   dwellKey: null, dwellSince: 0,
-  worldOpen: false, worldLoaded: false,
+  worldOpen: false, /* WorldManager.driveLoaded owns the loaded flag now */
   camAnim: null, /* {fromPos,toPos,fromLook,toLook,t,dur,onDone} */
   leafAnim: null, /* {pivot,from,to,t,dur,onDone} */
   roomPoll: null, lastRoomKey: null,
@@ -130,6 +145,14 @@ const state = {
      coords, built when the room is first built. character is the one
      controller; tick points it at whichever world is active. */
   collisionHall: null, collisionRoom: null, character: null,
+  /* Phase 3 managers (js/managers/) — the single authoritative system.
+     state.managers is created in init() once the scene/camera exist.
+     RoomManager owns state.lastRoomKey through its onChange callback;
+     this file never assigns lastRoomKey directly. transit = the live
+     doorway passage (approach -> wait for leaf -> walk through with
+     collision on -> room takes over); exiting = the Coursework
+     walk-out transit (room -> doorway -> hall, collision on). */
+  managers: null, transit: null, exiting: null,
 };
 
 function bail(msg, err) {
@@ -314,6 +337,25 @@ async function init() {
   buildLamp(lampG.scene);
   buildDoors(doorG.scene);
   buildHallCollision(); /* walls + closed door leaves + floor edges */
+  /* Phase 3 — the eleven shared managers, created once the scene and
+     camera exist. RoomManager owns state.lastRoomKey (onChange is the
+     only writer); DoorController owns door state; CameraManager owns
+     the framing rules and safety clamps; WorldManager owns scene
+     lifecycle + the drive iframe; InputManager owns the input model;
+     InteractionManager owns object-use state; AssetManager owns
+     loading/disposal/recovery. */
+  state.managers = {
+    assets: new AssetManager(),
+    camera: new CameraManager(state.camera),
+    doors: new DoorController(),
+    rooms: new RoomManager((key) => { state.lastRoomKey = key; }),
+    world: null, /* set below — it takes the AssetManager */
+    input: new InputManager(),
+    interaction: new InteractionManager(),
+  };
+  state.managers.world = new WorldManager({
+    scene: state.scene, assetManager: state.managers.assets,
+  });
   buildMan(manG.scene);
   buildRoadMarkings();
   buildOverlays();
@@ -321,16 +363,17 @@ async function init() {
   bindInteraction();
   startRoomPoll();
 
-  /* Coursework room (Step 4): fetch the grades once, up front, so the
-     SQL bench renders its table from data/grades.json at runtime. If the
-     fetch fails the bench falls back to the same values (CW_SQL_FALLBACK)
-     and says so on its screen and in its bench card. */
-  fetch('data/grades.json').then((r) => r.json()).then((g) => {
+  /* Coursework room (Step 4): the grades come from the single read
+     path (DataManager, data/grades.json). If the fetch fails the
+     bench falls back to the same values (CW_SQL_FALLBACK) and says
+     so on its screen and in its bench card. */
+  dataManager.getGrades().then((g) => {
+    if (!g) return;
     state.cwGrades = g; state.cwGradesReady = true; refreshCWSQL();
-  }).catch((e) => console.warn('[hall3d] coursework grades fetch failed, using fallback values', e));
+  });
   /* Coursework room buttons: back to the hall, and close a bench card. */
   const cwBackBtn = $('#cwBack');
-  if (cwBackBtn) cwBackBtn.addEventListener('click', () => exitCourseworkRoom());
+  if (cwBackBtn) cwBackBtn.addEventListener('click', () => beginCourseworkExit());
   const cwCloseBtn = $('#cwClose');
   if (cwCloseBtn) cwCloseBtn.addEventListener('click', () => closeCWPanel());
 
@@ -388,17 +431,21 @@ async function init() {
   console.info('[hall3d] ready — 10 doors, road, lamp, stickman');
 }
 
-/* Lazy HDRI: load after the first frame; swap in when ready. */
+/* Lazy HDRI: load after the first frame; swap in when ready. Owned by
+   the AssetManager (lazy load + failure keeps RoomEnvironment); this
+   is only the caller's wiring (loader + install + pmrem disposal). */
 async function loadHDRI(pmrem) {
   try {
-    const hdr = await new RGBELoader().loadAsync(A.hdri);
-    if (!state.scene) return;
-    state.scene.environment = pmrem.fromEquirectangular(hdr).texture;
-    hdr.dispose();
-    state.hdriLoaded = true;
-    console.info('[hall3d] HDRI loaded (lazy)');
-  } catch (e) {
-    console.warn('[hall3d] HDRI failed, staying on RoomEnvironment', e);
+    if (!state.managers) return;
+    await state.managers.assets.loadHDRI(
+      () => new RGBELoader().loadAsync(A.hdri),
+      (hdr) => {
+        if (!state.scene) return;
+        state.scene.environment = pmrem.fromEquirectangular(hdr).texture;
+        hdr.dispose();
+        state.hdriLoaded = true;
+        console.info('[hall3d] HDRI loaded (lazy)');
+      });
   } finally {
     pmrem.dispose();
   }
@@ -1019,82 +1066,20 @@ function applyMobileCamera() {
   state.camLook = new THREE.Vector3(state.camX, MOB_LOOK_Y, MOB_LOOK_Z);
   cam.lookAt(state.camLook);
 }
-/* Camera distance clamp (Phase 1, priority 7): the follow camera must
-   never get so close to the man that he fills the screen. The old code
-   held the desktop camera at z 6.4 while the man could walk to z 6 —
-   0.4 m from the camera plane (video frames 04/09/10). CAM_MIN_DIST is
-   a 3D distance to the man's chest (y 0.9): at 3.8 m, with the desktop
-   44° FOV, the 1.48 m man spans 1.48 / (2*3.8*tan 22°) ≈ 48% of the
-   frame height; on the phone's 62° FOV ≈ 32%. He reads as a figure on
-   the road, never a screen-filling one. When the clamp engages the
-   camera dollies back horizontally away from him (keeping height — a
-   straight 3D push would lift it over him and drop him out of the
-   bottom of the frame) and the look target tilts part-way toward him,
-   so he lands in the lower third of the frame. Hall only: the
-   room camera has its own geometry (Phase 4). */
+/* Camera distance clamp (Phase 1, priority 7) — owned by the
+   CameraManager (js/managers/camera-manager.js). This is only the
+   hall's call: the rule (3.8 m minimum, horizontal dolly, look tilt)
+   lives in the manager, so every room reuses the same clamp. */
 const CAM_MIN_DIST = 3.8;
 function enforceCameraDistance() {
-  if (!state.man) return;
-  const cam = state.camera;
-  const chest = new THREE.Vector3(state.manPos.x, 0.9, state.manPos.z);
-  const d = cam.position.distanceTo(chest);
-  if (d >= CAM_MIN_DIST || d < 1e-6) return;
-  const k = clamp((CAM_MIN_DIST - d) / CAM_MIN_DIST, 0, 1);
-  /* Dolly back HORIZONTALLY (XZ) away from the man, keeping height. A
-     straight 3D push would lift the camera over him and drop him out
-     of the bottom of the frame; the horizontal dolly keeps him in it.
-     Direction: away from the man in the floor plane — except when he
-     is right under the camera (horizontal offset < 0.75 m), where that
-     direction is noise and a tiny offset would swing the camera far
-     sideways; then back out along the camera's own view axis instead. */
-  const dx = cam.position.x - chest.x, dz = cam.position.z - chest.z;
-  const dh = Math.hypot(dx, dz);
-  const dy = cam.position.y - chest.y;
-  const needH = Math.sqrt(Math.max(0, CAM_MIN_DIST * CAM_MIN_DIST - dy * dy));
-  let ux, uz;
-  if (dh > 0.75) { ux = dx / dh; uz = dz / dh; }
-  else {
-    const bx = cam.position.x - state.camLook.x, bz = cam.position.z - state.camLook.z;
-    const bl = Math.hypot(bx, bz);
-    if (bl > 1e-6) { ux = bx / bl; uz = bz / bl; }
-    else { ux = 0; uz = 1; }
-  }
-  cam.position.x = chest.x + ux * needH;
-  cam.position.z = chest.z + uz * needH;
-  /* Tilt the look target toward him so he lands in the lower third of
-     the frame, not below it. */
-  state.camLook.lerp(chest, 0.7 * k);
-  cam.lookAt(state.camLook);
+  if (!state.managers || !state.man) return;
+  state.managers.camera.enforceMinDistance(state.camera, state.camLook, state.manPos);
 }
-/* Frame-keep (Phase 1, D-02a): if the man is drifting out of frame
-   sideways, swing the view toward him. It only acts past 80% of the
-   half-width (4° inside the frame edge), so the approved framing is
-   exact while he is in the central zone; at the edges the view follows
-   him instead of letting him slide out of view. Yaw-only: the distance
-   clamp owns the vertical axis. The correction is eased (half the
-   excess per frame, capped) so it never snaps, and it is recomputed
-   fresh every frame from the follow camera — no accumulated state. */
+/* Frame-keep (Phase 1, D-02a) — owned by the CameraManager. Same
+   call pattern: the rule lives in the manager, the hall calls it. */
 function keepManInFrame() {
-  if (!state.man || !state.camera || !state.camLook) return;
-  const cam = state.camera;
-  const toManX = state.manPos.x - cam.position.x;
-  const toManZ = state.manPos.z - cam.position.z;
-  const toLookX = state.camLook.x - cam.position.x;
-  const toLookZ = state.camLook.z - cam.position.z;
-  if (Math.hypot(toManX, toManZ) < 1e-6 || Math.hypot(toLookX, toLookZ) < 1e-6) return;
-  const yawMan = Math.atan2(toManX, -toManZ);
-  const yawView = Math.atan2(toLookX, -toLookZ);
-  const halfH = Math.atan(Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) * cam.aspect);
-  const margin = halfH - THREE.MathUtils.degToRad(4);
-  const excess = Math.abs(yawMan - yawView) - margin;
-  if (excess <= 0) return;
-  const dir = Math.sign(yawMan - yawView);
-  const step = dir * Math.min(excess, 0.35) * 0.5;
-  const newYaw = yawView + step;
-  const len = Math.hypot(toLookX, toLookZ);
-  state.camLook.x = cam.position.x + len * Math.sin(newYaw);
-  state.camLook.z = cam.position.z - len * Math.cos(newYaw);
-  cam.lookAt(state.camLook);
+  if (!state.managers || !state.man || !state.camera || !state.camLook) return;
+  state.managers.camera.keepManInFrame(state.camera, state.camLook, state.manPos);
 }
 function layoutCamera(initial) {
   const w = window.innerWidth, h = window.innerHeight;
@@ -1256,7 +1241,10 @@ function bindInteraction() {
     ray.setFromCamera(ndc, state.camera);
     const hits = ray.intersectObjects(state.cwBenchHitMeshes, false);
     if (hits.length) {
-      openCWPanel(hits[0].object.userData.benchKey);
+      /* Object use goes through the InteractionManager: one panel
+         open at a time, close always works, state is explicit. */
+      if (state.managers) state.managers.interaction.select('bench:' + hits[0].object.userData.benchKey);
+      else openCWPanel(hits[0].object.userData.benchKey);
       return;
     }
     manHit.position.copy(state.manPos); manHit.position.y = 0.8;
@@ -1315,33 +1303,54 @@ function bindInteraction() {
     }
     if (state.manDragging) { setWalkTarget(e, true); return; }
     if (state.floorDrag) setWalkTarget(e, false);
-    /* Cursor-man, hall slice (Phase 1, priority 2): on a mouse, moving
-       the pointer moves the man — no click, no drag, no double-click.
-       The floor projection is the walk target (door snap + collision
-       apply exactly as for a floor click), so he follows the cursor
+    /* Cursor-man, hall slice (Phase 1, priority 2; Phase 3: the
+       predicate is the InputManager's — one input model, and no
+       input bypasses collision: this only ever sets a walk target,
+       the tick resolves it). On a mouse, moving the pointer moves
+       the man — no click, no drag, no double-click. The floor
+       projection is the walk target (door snap + collision apply
+       exactly as for a floor click), so he follows the cursor
        across the hall and to a door, where the dwell opens it.
        Touch never takes this branch: it is gated on pointerType
-       'mouse' with no button held, so touch-drag keeps working through
-       manDragging / floorDrag above. While any WASD / arrow key is
-       held the keys own the target, so mouse and keyboard never fight.
-       Disabled while a door, a room or the world owns the screen, and
-       while a bench card is open. */
-    if (e.pointerType === 'mouse' && e.buttons === 0 && !state.opening &&
-        !state.worldOpen && !state.cwPanelOpen && (!state.lastRoomKey || state.cwOpen)) {
-      const anyKey = state.keys && Object.values(state.keys).some(Boolean);
-      if (!anyKey) {
-        setNDC(e);
-        ray.setFromCamera(ndc, state.camera);
-        /* Aiming at the pull chain walks him to the bulb's floor point
-           (2.7, -0.5) — the bulb is reachable by mouse-follow. */
-        if (!state.cwOpen && state.chainHit &&
-            ray.intersectObject(state.chainHit, false).length) {
-          state.manTarget.set(2.7, 0, -0.5);
-          state.walking = true;
-          unlockCheck();
-        } else {
-          setWalkTarget(e, false);
-        }
+       'mouse' with no button held, so touch-drag keeps working
+       through manDragging / floorDrag above. While any WASD / arrow
+       key is held the keys own the target, so mouse and keyboard
+       never fight. Disabled while a door, a room or the world owns
+       the screen, and while a bench card is open. */
+    const im = state.managers ? state.managers.input : null;
+    const followOK = im ? im.mouseFollowAllowed(e, {
+      opening: !!state.opening, worldOpen: state.worldOpen,
+      panelOpen: state.cwPanelOpen, roomOpen: !!state.lastRoomKey,
+      inRoomWithFollow: state.cwOpen, keys: state.keys,
+    }) : (e.pointerType === 'mouse' && e.buttons === 0 && !state.opening &&
+      !state.worldOpen && !state.cwPanelOpen && (!state.lastRoomKey || state.cwOpen) &&
+      !(state.keys && Object.values(state.keys).some(Boolean)));
+    if (followOK) {
+      setNDC(e);
+      ray.setFromCamera(ndc, state.camera);
+      /* Aiming at the pull chain walks him to the bulb's floor point
+         (2.7, -0.5) — the bulb is reachable by mouse-follow. */
+      if (!state.cwOpen && state.chainHit &&
+          ray.intersectObject(state.chainHit, false).length) {
+        state.manTarget.set(2.7, 0, -0.5);
+        state.walking = true;
+        unlockCheck();
+      } else {
+        setWalkTarget(e, false);
+      }
+    }
+    /* Bench hover (InteractionManager): highlight the workstation
+       under the pointer while inside the room. Hover never opens
+       anything — only a tap does. */
+    if (state.cwOpen && !state.manDragging && !state.floorDrag &&
+        !state.chainDrag && !state.cwPanelOpen && e.pointerType === 'mouse') {
+      setNDC(e);
+      ray.setFromCamera(ndc, state.camera);
+      const hits = ray.intersectObjects(state.cwBenchHitMeshes, false);
+      if (state.managers) {
+        const id = hits.length ? 'bench:' + hits[0].object.userData.benchKey : null;
+        if (id) state.managers.interaction.hover(id);
+        else if (state.managers.interaction.hoveredId) state.managers.interaction.unhover(state.managers.interaction.hoveredId);
       }
     }
     /* Do NOT check doors mid-drag: dragging the man past a door to reach
@@ -1409,9 +1418,67 @@ function bindInteraction() {
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && state.cwPanelOpen) { closeCWPanel(); e.preventDefault(); }
   });
+  /* Keyboard door-select (InputManager, D-16): digits 1–9/0 walk him
+     to that door's approach point; Tab cycles a focused door (only
+     when focus is on the page/canvas, so Tab still navigates links
+     and buttons normally); Enter walks to the focused door. Never
+     while typing, never while a door/room/world owns the screen. */
+  window.addEventListener('keydown', (e) => {
+    const input = state.managers ? state.managers.input : null;
+    if (!input || input.isTypingTarget(e)) return;
+    if (!hallKeysLive()) return;
+    const idx = input.doorIndexForDigit(e.key);
+    if (idx >= 0 && idx < state.doors.length) {
+      walkToDoorApproach(state.doors[idx]);
+      input.clearFocus();
+      highlightFocusedDoor(-1);
+      e.preventDefault();
+      return;
+    }
+    if (e.key === 'Tab' && (e.target === document.body || e.target === el)) {
+      const i = input.cycleFocus(1, state.doors.length);
+      highlightFocusedDoor(i);
+      e.preventDefault();
+      return;
+    }
+    if (e.key === 'Enter' && input.focusedDoorIndex >= 0 &&
+        input.focusedDoorIndex < state.doors.length) {
+      walkToDoorApproach(state.doors[input.focusedDoorIndex]);
+      input.clearFocus();
+      highlightFocusedDoor(-1);
+      e.preventDefault();
+    }
+  });
+}
+
+/* Keyboard door-select (InputManager, D-16): the focused door's name
+   shows in #doorFocus over its plaque until Enter walks him there
+   or the focus clears. */
+function highlightFocusedDoor(i) {
+  const el = $('#doorFocus');
+  if (!el) return;
+  if (i < 0 || i >= state.doors.length || !state.screenPos) { el.hidden = true; return; }
+  const d = state.doors[i];
+  const doors = (window.PORTFOLIO && window.PORTFOLIO.DOORS) || FALLBACK_DOORS;
+  const sp = state.screenPos(d.plaquePos.x, d.plaquePos.y, d.plaquePos.z);
+  if (sp.behind) { el.hidden = true; return; }
+  el.textContent = (doors[i] ? doors[i].title : d.key).replace(/<br>/g, ' ');
+  el.hidden = false;
+  el.style.left = clamp(sp.x, 60, window.innerWidth - 60) + 'px';
+  el.style.top = clamp(sp.y, 40, window.innerHeight - 40) + 'px';
 }
 
 /* ---------------- doors: proximity, swing, camera, entry ---------------- */
+/* Walk him to a door's approach point (1.0 m in front of the leaf):
+   the shared target for the keyboard door-select — one definition,
+   from RoomManager, so the approach point can never disagree with
+   the visible door. */
+function walkToDoorApproach(d) {
+  const ap = RoomManager.approachPoint({ x: d.pos.x, z: d.pos.z }, d.angle, 1.0);
+  state.manTarget.set(clamp(ap.x, -7, 7), 0, clamp(ap.z, MAN_Z_MIN, 6));
+  state.walking = true;
+  unlockCheck();
+}
 function nearestDoor() {
   let best = null, bestD = 1.2;
   for (const d of state.doors) {
@@ -1452,6 +1519,9 @@ function suppressCheck() {
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 function animateCamera(toPos, toLook, dur, onDone) {
+  /* Reduced motion (InputManager, D-16): the flight becomes instant,
+     but the onDone chain still runs — the entry still completes. */
+  if (state.managers) dur = state.managers.input.transitionDuration(dur);
   state.camAnim = {
     fromPos: state.camera.position.clone(), toPos: toPos.clone(),
     fromLook: state.camLook.clone(), toLook: toLook.clone(),
@@ -1460,106 +1530,258 @@ function animateCamera(toPos, toLook, dur, onDone) {
 }
 function animateLeaf(pivot, to, dur, onDone) {
   if (!pivot) { if (onDone) onDone(); return; }
+  /* Reduced motion (InputManager, D-16): the swing becomes instant,
+     but the onDone bookkeeping (door state) still runs. */
+  if (state.managers) dur = state.managers.input.transitionDuration(dur);
+  /* A superseded leaf animation still runs its onDone bookkeeping:
+     the old transition's state exit (e.g. leaf fully open) counts
+     before the new swing starts, so the DoorController can never be
+     left in the state of an animation that will never finish. */
+  if (state.leafAnim && state.leafAnim.onDone) {
+    const prev = state.leafAnim.onDone;
+    state.leafAnim = null;
+    prev();
+  }
   state.leafAnim = { pivot, from: pivot.rotation.y, to, t: 0, dur, onDone };
 }
 
 function openDoor(d) {
   if (state.opening || state.worldOpen || state.lastRoomKey) return;
+  /* Door state is the DoorController's: a second open while one is
+     in flight is refused (BLOCKED), never stacked. */
+  if (state.managers && !state.managers.doors.requestOpen(d.key)) return;
   state.opening = { key: d.key };
+  if (state.managers) {
+    state.managers.camera.setView('door-approach');
+    state.managers.input.clearFocus();
+    highlightFocusedDoor(-1);
+  }
   const is3d = d.key === '3d';
   const normal = new THREE.Vector3(-Math.sin(d.angle), 0, Math.cos(d.angle));
   const inFront = d.pos.clone().addScaledVector(normal, 2.6); inFront.y = 1.6;
   const doorCentre = d.pos.clone(); doorCentre.y = 1.25;
-  animateLeaf(d.pivot, is3d ? 1.9 : 1.5, 0.7);
-  animateCamera(inFront, doorCentre, 0.9, () => {
-    if (is3d) {
-      const beyond = d.pos.clone().addScaledVector(normal, -1.4); beyond.y = 1.6;
-      const farLook = d.pos.clone().addScaledVector(normal, -6); farLook.y = 1.2;
-      animateCamera(beyond, farLook, 0.8, () => enterWorld(d));
-    } else if (d.key === 'coursework') {
-      /* Coursework (Step 4): a real 3D room, not the .room panel. Build
-         it on first entry (Three.js primitives + already-loaded textures
-         only), walk the man in through the doorway, then hand over to
-         the in-room camera. PORTFOLIO.openRoom is never called for this
-         door — the .room panel stays only as the no-WebGL fallback. */
-      if (!state.cwRoom) buildCourseworkRoom();
-      state.cwRoom.group.updateMatrixWorld(true);
-      applyRoomFov(); /* widen for the room during the entry flight */
-      const inside = state.cwRoom.group.localToWorld(new THREE.Vector3(0, 0, 1.4));
-      state.manTarget.set(inside.x, 0, inside.z);
-      state.walking = true;
-      const camPos = state.cwRoom.group.localToWorld(new THREE.Vector3(0, 2.5, 0.35));
-      const camLook = state.cwRoom.group.localToWorld(new THREE.Vector3(0, 1.0, 4.5));
-      animateCamera(camPos, camLook, 0.8, () => enterCourseworkRoom(d));
-    } else {
-      if (window.PORTFOLIO && window.PORTFOLIO.openRoom) {
-        state.lastRoomKey = d.key;
-        window.PORTFOLIO.openRoom(d.key);
-      }
-      state.opening = null;
-    }
+  animateLeaf(d.pivot, is3d ? 1.9 : 1.5, 0.7, () => {
+    if (state.managers) state.managers.doors.markLeafOpen();
   });
+  /* The camera flies to the door; the MAN walks through it. The
+     entry completes when he is past the wall plane (beginPassage /
+     completePassage below) — not when the camera arrives. */
+  animateCamera(inFront, doorCentre, 0.9, () => beginPassage(d));
+}
+
+/* Doorway passage, live, with collision ON (Phase 3 — closes the
+   Phase 1 gap). The sequence the spec requires: approach (already
+   done — he is standing at the approach point), WAIT until the leaf
+   is open (the passage only starts after markLeafOpen; if the leaf
+   never opened, the entry aborts and he stays in the hall), then
+   PHYSICALLY TRAVEL through the opening: his walk target is set
+   past the doorway and the tick walks him there with the hall
+   CollisionWorld active — the open leaf's segment is inactive and
+   the arc gap is the only opening, so he can only pass through the
+   doorway itself, never the wall beside it. The camera flight runs
+   in parallel; the room takes over when he crosses the wall plane
+   (radius 10.05), which the tick checks every frame. */
+function beginPassage(d) {
+  if (state.managers && !state.managers.doors.beginPassage(performance.now())) {
+    /* The leaf never opened (interrupted): abort the entry, stay in
+       the hall, door back to CLOSED. No frozen state. */
+    state.opening = null;
+    if (state.managers) state.managers.doors.forceReset();
+    animateLeaf(d.pivot, 0, 0.6);
+    return;
+  }
+  if (state.managers) state.managers.camera.setView('door-transition');
+  const normal = new THREE.Vector3(-Math.sin(d.angle), 0, Math.cos(d.angle));
+  let inside, kind;
+  if (d.key === '3d') {
+    kind = 'world';
+    inside = d.pos.clone().addScaledVector(normal, -1.4); inside.y = 0;
+    const beyond = d.pos.clone().addScaledVector(normal, -1.4); beyond.y = 1.6;
+    const farLook = d.pos.clone().addScaledVector(normal, -6); farLook.y = 1.2;
+    animateCamera(beyond, farLook, 0.8);
+  } else if (d.key === 'coursework') {
+    kind = 'coursework';
+    /* The room builds lazily on first entry. If it fails to build,
+       the entry aborts: the AssetManager shows a message + retry,
+       the leaf closes, and the man stays in the hall, walkable —
+       never a black screen, never a frozen character. */
+    try {
+      if (!state.cwRoom) {
+        const g = buildCourseworkRoom();
+        if (state.managers) state.managers.world.registerRoom('coursework', g);
+        state.cwRoom.group.updateMatrixWorld(true);
+      }
+    } catch (e) {
+      console.warn('[hall3d] Coursework room failed to build, aborting entry', e);
+      state.opening = null;
+      state.transit = null;
+      if (state.managers) {
+        state.managers.doors.forceReset();
+        state.managers.assets.showLoadError(
+          $('#hallLoading'), $('#loadRetry'),
+          'The Coursework room did not load. Try again.',
+          () => {
+            const hl = $('#hallLoading');
+            if (hl) { hl.textContent = ''; hl.style.display = ''; }
+          });
+      }
+      animateLeaf(d.pivot, 0, 0.6);
+      return;
+    }
+    applyRoomFov(); /* widen for the room during the entry flight */
+    inside = state.cwRoom.group.localToWorld(new THREE.Vector3(0, 0, 1.4));
+    const framing = state.managers ? state.managers.camera.framingFor('coursework', state.isPortrait) : null;
+    const camPos = framing
+      ? state.cwRoom.group.localToWorld(new THREE.Vector3(framing.entryCam[0], framing.entryCam[1], framing.entryCam[2]))
+      : state.cwRoom.group.localToWorld(new THREE.Vector3(0, 2.5, 0.35));
+    const camLook = framing
+      ? state.cwRoom.group.localToWorld(new THREE.Vector3(framing.entryLook[0], framing.entryLook[1], framing.entryLook[2]))
+      : state.cwRoom.group.localToWorld(new THREE.Vector3(0, 1.0, 4.5));
+    animateCamera(camPos, camLook, 0.8);
+  } else {
+    kind = 'panel';
+    inside = d.pos.clone().addScaledVector(normal, -0.7); inside.y = 0;
+  }
+  state.transit = { key: d.key, kind, inside, startedAt: performance.now() };
+  state.manTarget.copy(inside);
+  state.walking = true;
+  unlockCheck();
+}
+
+/* The man is past the wall plane: the room takes over. The door
+   stays open behind him (DoorController back to OPEN, visitor
+   inside) until the return closes it. For panels/worlds he stops
+   just past the doorway; for Coursework he keeps walking to the
+   inside point under the room's own collision (enterCourseworkRoom
+   no longer plants him — there is no teleport in this handover). */
+/* Cancel a door opening that never became a passage — the man walked
+   away from the approach point during the swing/flight (2.5 m). The
+   leaf closes and the door returns to CLOSED instead of being left
+   stuck open with no one passing through. beginClose() runs first so
+   the superseded swing's onDone (which checks the controller state)
+   becomes a no-op rather than starting a passage. */
+function cancelOpening(reason) {
+  if (!state.opening) return;
+  const d = state.doors.find((x) => x.key === state.opening.key);
+  const dc = state.managers ? state.managers.doors : null;
+  if (dc && (dc.state === 'opening' || dc.state === 'open')) dc.beginClose();
+  state.leafAnim = null; /* drop the swing silently: its onDone is
+    bookkeeping for a transition that no longer happens */
+  if (d) animateLeaf(d.pivot, 0, 0.5, () => { if (dc) dc.markClosed(); });
+  state.opening = null;
+  unlockCheck();
+  console.warn('[hall] Door opening cancelled (' + reason + '): ' + (d ? d.key : '?'));
+}
+
+/* Abort a passage that stalled away from the doorway — the man was
+   dragged off mid-passage. The leaf closes, the controller resets to
+   CLOSED, and he stays where he is instead of being forced into a
+   room he walked away from. */
+function abortPassage(reason) {
+  const t = state.transit;
+  if (!t) return;
+  const d = state.doors.find((x) => x.key === t.key);
+  state.transit = null;
+  state.opening = null;
+  const dc = state.managers ? state.managers.doors : null;
+  if (dc) dc.forceReset();
+  state.leafAnim = null;
+  if (d) animateLeaf(d.pivot, 0, 0.5);
+  state.manTarget.copy(state.manPos);
+  state.walking = false;
+  unlockCheck();
+  console.warn('[hall] Door passage aborted (' + reason + '): ' + t.key);
+}
+
+function completePassage() {
+  const t = state.transit;
+  if (!t) return;
+  state.transit = null;
+  const d = state.doors.find((x) => x.key === t.key);
+  if (!d) { state.opening = null; return; }
+  if (state.managers) state.managers.doors.completePassage();
+  state.opening = null;
+  if (t.kind === 'coursework') {
+    enterCourseworkRoom(d);
+  } else if (t.kind === 'world') {
+    state.manTarget.copy(state.manPos);
+    state.walking = false;
+    enterWorld(d);
+  } else {
+    state.manTarget.copy(state.manPos);
+    state.walking = false;
+    if (window.PORTFOLIO && window.PORTFOLIO.openRoom) {
+      if (state.managers) state.managers.rooms.enter(d.key);
+      window.PORTFOLIO.openRoom(d.key);
+    }
+  }
 }
 
 function enterWorld(d) {
   state.worldOpen = true;
-  state.opening = null;
   /* Headline hall-only (Phase 1, priority 5): the identity block hides
      while the world overlay is up. */
   document.documentElement.classList.add('in-room');
-  const overlay = $('#world3d');
-  const frame = $('#world3dFrame');
-  const note = $('#world3dNote');
-  const veil = $('#world3dVeil');
-  if (!state.worldLoaded) {
-    state.worldLoaded = true;
-    /* White-flash hardening (D-18): the iframe document is blank white
-       until 3d/ paints its first frame. The dark veil covers it until
-       the frame's load event fires. */
-    if (veil) veil.hidden = false;
-    frame.src = '3d/';
-    let loaded = false;
-    frame.addEventListener('load', () => {
-      loaded = true;
-      if (note) note.hidden = true;
-      if (veil) veil.hidden = true;
-    }, { once: true });
-    setTimeout(() => { if (!loaded && note) note.hidden = false; }, 10000);
-  } else if (veil) {
-    veil.hidden = true;
+  if (state.managers) {
+    state.managers.rooms.enter('3d');
+    state.managers.camera.setView('interior');
+    /* The drivable world stays an isolated embedded application.
+       WorldManager only coordinates it: lazy iframe load, dark veil
+       until it paints, 10 s load note. Its own audio pauses itself
+       on visibilitychange when the parent hides the overlay. */
+    state.managers.world.openDriveWorld({
+      frame: $('#world3dFrame'), overlay: $('#world3d'),
+      veil: $('#world3dVeil'), note: $('#world3dNote'),
+    });
   }
-  overlay.classList.add('open');
-  overlay.setAttribute('aria-hidden', 'false');
 }
 
 function returnToHall(d, fromWorld) {
   if (fromWorld) {
-    const overlay = $('#world3d');
-    overlay.classList.remove('open');
-    overlay.setAttribute('aria-hidden', 'true');
+    /* WorldManager closes the embedded world by hiding the overlay —
+       which is the drive's own pause trigger (its visibilitychange
+       handler pauses engine hum, music and video). No second pause
+       path, no scripting into the iframe. */
+    if (state.managers) state.managers.world.closeDriveWorld({ overlay: $('#world3d') });
+    else {
+      const overlay = $('#world3d');
+      overlay.classList.remove('open');
+      overlay.setAttribute('aria-hidden', 'true');
+    }
     state.worldOpen = false;
   }
   /* Headline hall-only: back in the hall, the identity block returns. */
   document.documentElement.classList.remove('in-room');
-  state.lastRoomKey = null;
-  const normal = new THREE.Vector3(-Math.sin(d.angle), 0, Math.cos(d.angle));
-  const manSpot = d.pos.clone().addScaledVector(normal, 1.8);
-  manSpot.y = 0;
-  state.manPos.copy(manSpot);
-  state.manTarget.copy(manSpot);
+  /* RoomManager owns the active room: exactly one exit clears it,
+     and a stale exit can never clear a newer entry. */
+  if (state.managers) state.managers.rooms.exit(d.key);
+  else state.lastRoomKey = null;
+  if (state.managers) state.managers.camera.setView('return-to-hall');
+  /* Return-to-hall placement (RoomManager): the same door he
+     entered, 1.8 m in front of it — never another door. */
+  const spot = RoomManager.returnPlacement({ x: d.pos.x, z: d.pos.z }, d.angle, 1.8);
+  state.manPos.set(spot.x, 0, spot.z);
+  state.manTarget.set(spot.x, 0, spot.z);
   state.lockedKey = d.key;
-  state.lockedPos.copy(manSpot);
-  animateLeaf(d.pivot, 0, 0.6);
+  state.lockedPos.copy(state.manPos);
+  if (state.managers) state.managers.doors.beginClose();
+  animateLeaf(d.pivot, 0, 0.6, () => {
+    if (state.managers) state.managers.doors.markClosed();
+  });
   if (state.isPortrait) {
     /* Mobile "home" is the follow position for the stickman's current spot
        (he is at the door he just left) — the camera does NOT reset to the
        left end of the hall. */
-    const cx = clamp(manSpot.x - LEAD * state.camDir, CAMX_MIN, CAMX_MAX);
+    const cx = clamp(spot.x - LEAD * state.camDir, CAMX_MIN, CAMX_MAX);
     state.camX = cx;
     animateCamera(new THREE.Vector3(cx, MOB_Y, MOB_Z),
-      new THREE.Vector3(cx, MOB_LOOK_Y, MOB_LOOK_Z), 0.9);
+      new THREE.Vector3(cx, MOB_LOOK_Y, MOB_LOOK_Z), 0.9, () => {
+        if (state.managers) state.managers.camera.setView('hall');
+      });
   } else {
-    animateCamera(CAM_HOME, CAM_LOOK, 0.9);
+    animateCamera(CAM_HOME, CAM_LOOK, 0.9, () => {
+      if (state.managers) state.managers.camera.setView('hall');
+    });
   }
 }
 
@@ -1808,7 +2030,7 @@ function buildCWBench(key, label, screenCanvas, endLabel) {
     bench.add(end);
   }
   bench.userData.key = key;
-  return { group: bench, tex, hitMeshes: [face, screen, top] };
+  return { group: bench, tex, hitMeshes: [face, screen, top], topMat: wood };
 }
 
 /* Exit runner texture (768 x 1024 canvas; the runner is 2.4 m wide (x)
@@ -1966,6 +2188,14 @@ function buildCourseworkRoom() {
     state.cwBenches.push({ key, hitMeshes: b.hitMeshes });
     state.cwBenchHitMeshes.push(...b.hitMeshes);
     if (key === 'sql') state.cwSQLTex = b.tex;
+    /* InteractionManager owns the workstation: hover highlights the
+       bench top (warm emissive), tap selects it and opens its panel.
+       The panel content stays the room's own copy (openCWPanel). */
+    if (state.managers) state.managers.interaction.register('bench:' + key, {
+      onUse: () => openCWPanel(key),
+      onHover: () => { if (b.topMat) b.topMat.emissive.setHex(0x2a1f0d); },
+      onUnhover: () => { if (b.topMat) b.topMat.emissive.setHex(0x000000); },
+    });
   };
   place('networks', 'NETWORKING', -2.2, 4.9, Math.PI);
   place('linux', 'LINUX', 2.2, 4.9, Math.PI);
@@ -1976,25 +2206,33 @@ function buildCourseworkRoom() {
   state.cwRoom = { group: room, door: d };
   room.updateMatrixWorld(true);
   buildCourseworkCollision(); /* room walls + benches, world coords */
+  return room;
 }
 
-/* Entry: the camera flight has already brought the visitor through the
-   doorway. Plant the man just inside, face him at the benches, and hand
-   the camera to the in-room follow in tick(). */
+/* Entry: the passage has brought the visitor through the doorway
+   (collision on, no teleport). He keeps walking to the inside
+   point under the room's own collision; the camera is already
+   flying to the entry framing. PORTFOLIO.openRoom is never called
+   for this door — the .room panel stays only as the no-WebGL
+   fallback. */
 function enterCourseworkRoom(d) {
-  state.opening = null;
   state.cwOpen = true;
   state.cwEntered = true;
   /* Headline hall-only (Phase 1, priority 5): the identity block hides
      inside the room. */
   document.documentElement.classList.add('in-room');
+  if (state.managers) {
+    state.managers.rooms.enter('coursework');
+    state.managers.camera.setView(state.isPortrait ? 'mobile-interior' : 'interior');
+  }
   applyRoomFov(); /* belt and braces — also set at flight start */
   state.cwDoor = d;
-  state.lastRoomKey = 'coursework';
+  /* No plant: he is already standing just past the doorway (the
+     passage put him there). He keeps walking to the inside point
+     under room collision. */
   const inside = state.cwRoom.group.localToWorld(new THREE.Vector3(0, 0, 1.4));
-  state.manPos.set(inside.x, 0, inside.z);
   state.manTarget.set(inside.x, 0, inside.z);
-  state.walking = false;
+  state.walking = true;
   const dir = new THREE.Vector3(0, 0, 1).applyQuaternion(state.cwRoom.group.quaternion);
   state.man.rotation.y = Math.atan2(-dir.x, -dir.z);
   const back = $('#cwBack');
@@ -2004,9 +2242,55 @@ function enterCourseworkRoom(d) {
 
 /* Return: walk back out the door to the SAME hall — same camera, same
    stickman position logic as returnToHall(). The leaf closes behind him
-   and the door stays locked until he walks away from it. */
-function exitCourseworkRoom() {
-  if (!state.cwOpen) return;
+   and the door stays locked until he walks away from it. Phase 3: the
+   exit is a real transit, not a teleport. beginCourseworkExit starts
+   it (he walks to the doorway under room collision); the tick carries
+   him through the doorway (hall collision past the plane) to the hall
+   spot; finishCourseworkExit closes the room out when he arrives. The
+   #cwBack button uses the same path — one exit, not two. */
+function beginCourseworkExit() {
+  if (!state.cwOpen || state.exiting || !state.cwRoom || !state.cwDoor) return;
+  closeCWPanel();
+  const doorExit = state.cwRoom.group.localToWorld(new THREE.Vector3(0, 0, 0.2));
+  state.exiting = {
+    key: 'coursework', phase: 'to-door',
+    startedAt: performance.now(), lastMovedAt: performance.now(),
+    lastX: state.manPos.x, lastZ: state.manPos.z,
+  };
+  state.manTarget.set(doorExit.x, 0, doorExit.z);
+  state.walking = true;
+  unlockCheck();
+}
+
+/* The man is past the doorway plane on the hall side: the hall takes
+   over. The leaf closes behind him and the camera flies home while
+   he walks the last stretch to the hall spot. */
+function beginHallReturn(d) {
+  if (state.managers) {
+    state.managers.doors.beginClose();
+    state.managers.camera.setView('return-to-hall');
+  }
+  animateLeaf(d.pivot, 0, 0.6, () => {
+    if (state.managers) state.managers.doors.markClosed();
+  });
+  const spot = RoomManager.returnPlacement({ x: d.pos.x, z: d.pos.z }, d.angle, 1.8);
+  if (state.isPortrait) {
+    const cx = clamp(spot.x - LEAD * state.camDir, CAMX_MIN, CAMX_MAX);
+    state.camX = cx;
+    animateCamera(new THREE.Vector3(cx, MOB_Y, MOB_Z),
+      new THREE.Vector3(cx, MOB_LOOK_Y, MOB_LOOK_Z), 0.9, () => {
+        if (state.managers) state.managers.camera.setView('hall');
+      });
+  } else {
+    animateCamera(CAM_HOME, CAM_LOOK, 0.9, () => {
+      if (state.managers) state.managers.camera.setView('hall');
+    });
+  }
+}
+
+function finishCourseworkExit(recovered) {
+  const d = state.cwDoor;
+  state.exiting = null;
   state.cwOpen = false;
   state.cwEntered = false;
   /* Headline hall-only: back in the hall, the identity block returns. */
@@ -2015,24 +2299,21 @@ function exitCourseworkRoom() {
   closeCWPanel();
   const back = $('#cwBack');
   if (back) back.classList.remove('show');
-  const d = state.cwDoor;
-  const normal = new THREE.Vector3(-Math.sin(d.angle), 0, Math.cos(d.angle));
-  const manSpot = d.pos.clone().addScaledVector(normal, 1.8);
-  manSpot.y = 0;
-  state.manPos.copy(manSpot);
-  state.manTarget.copy(manSpot);
-  state.walking = false;
-  state.lockedKey = d.key;
-  state.lockedPos.copy(manSpot);
-  animateLeaf(d.pivot, 0, 0.6);
-  if (state.isPortrait) {
-    const cx = clamp(manSpot.x - LEAD * state.camDir, CAMX_MIN, CAMX_MAX);
-    state.camX = cx;
-    animateCamera(new THREE.Vector3(cx, MOB_Y, MOB_Z),
-      new THREE.Vector3(cx, MOB_LOOK_Y, MOB_LOOK_Z), 0.9, () => { state.lastRoomKey = null; });
-  } else {
-    animateCamera(CAM_HOME, CAM_LOOK, 0.9, () => { state.lastRoomKey = null; });
+  if (!d) return;
+  if (recovered) {
+    /* Watchdog recovery only: the walk-out stalled, so he is placed
+       at the hall spot (the same placement a normal return ends at)
+       and the return starts from there. This is a failure recovery,
+       not a normal path — it is logged by the caller. */
+    const spot = RoomManager.returnPlacement({ x: d.pos.x, z: d.pos.z }, d.angle, 1.8);
+    state.manPos.set(spot.x, 0, spot.z);
+    state.manTarget.set(spot.x, 0, spot.z);
+    state.walking = false;
+    beginHallReturn(d);
   }
+  state.lockedKey = d.key;
+  state.lockedPos.copy(state.manPos);
+  if (state.managers) state.managers.rooms.exit('coursework');
 }
 
 /* ---- bench cards: the panel's own words, shown on object use ---- */
@@ -2073,19 +2354,23 @@ function cwSQLPanelHTML() {
 function openCWPanel(key) {
   const copy = CW_PANEL_COPY[key];
   const title = $('#cwTitle'), body = $('#cwBody'), panel = $('#cwPanel');
-  if (!panel || !title || !body) return;
+  if (!panel || !title || !body) return false;
   if (key === 'sql') {
     title.textContent = 'COMP 1238 — SQL preview';
     body.innerHTML = cwSQLPanelHTML();
   } else if (copy) {
     title.textContent = copy.title;
     body.innerHTML = copy.body;
-  } else return;
+  } else return false;
   state.cwPanelOpen = true;
   state.walking = false;
   panel.classList.add('open');
+  return true;
 }
 function closeCWPanel() {
+  /* InteractionManager owns the panel state: closing here always
+     closes the manager's panel too, so the two can never disagree. */
+  if (state.managers) state.managers.interaction.closePanel();
   state.cwPanelOpen = false;
   const panel = $('#cwPanel');
   if (panel) panel.classList.remove('open');
@@ -2161,25 +2446,106 @@ function tick(dtOverride) {
     if (P.ShoulderL) P.ShoulderL.rotation.x = lerp(B.ShoulderL, B.ShoulderL - Math.sin(ph) * 0.4, w);
     if (P.ShoulderR) P.ShoulderR.rotation.x = lerp(B.ShoulderR, B.ShoulderR + Math.sin(ph) * 0.4, w);
     state.man.position.copy(state.manPos);
-    /* Collision (Phase 1): the move proposed above — drag, click-to-
-       walk, cursor-follow or keyboard — is resolved against the active
-       CollisionWorld. Hall: arc wall, closed door leaves, floor edges.
-       Coursework room: room walls + benches. Suspended while a door is
-       opening, a room is open, or the world overlay is up: those
-       transitions own the man (live doorway transit is Phase 3 work).
-       When a collider stops him, the walk target is dropped so he
-       stands still instead of pushing at the wall — and the door dwell
-       can then run, so walking into a closed door still opens it. */
+    /* Collision (Phase 1 + Phase 3): the move proposed above — drag,
+       click-to-walk, cursor-follow or keyboard — is resolved against
+       the active CollisionWorld. Hall: arc wall, closed door leaves,
+       floor edges. Coursework room: room walls + benches. Collision
+       stays ON at all times the man is in the hall or a room —
+       including during a door opening and during a doorway transit
+       (the hall world, with the open leaf inactive) and during the
+       walk-out (room world to the doorway, hall world past it). It is
+       off only when he is not in a walkable scene at all: inside an
+       HTML panel room, or in the 3D world overlay. When a collider
+       stops him, the walk target is dropped so he stands still
+       instead of pushing at the wall — and the door dwell can then
+       run, so walking into a closed door still opens it. */
     if (state.character) {
-      const world = state.cwOpen ? state.collisionRoom
-        : (!state.opening && !state.worldOpen && !state.lastRoomKey)
-          ? state.collisionHall : null;
+      let world = null;
+      if (state.cwOpen) world = state.collisionRoom;
+      else if (state.transit) world = state.collisionHall;
+      else if (state.exiting && state.exiting.phase === 'to-hall') world = state.collisionHall;
+      else if (!state.worldOpen && !state.lastRoomKey) world = state.collisionHall;
       state.character.setWorld(world);
       if (world) {
         const r = state.character.resolveMove(prev.x, prev.z, state.manPos.x, state.manPos.z);
         state.manPos.set(r.x, 0, r.z);
         state.man.position.copy(state.manPos);
         if (r.blocked) { state.manTarget.copy(state.manPos); state.walking = false; }
+      }
+    }
+    /* Doorway transit progress (Phase 3): he has walked through the
+       open doorway with collision on. The passage completes when he
+       is past the wall plane (radius 10.05 — just past the leaf, well
+       inside the arc gap's 10.8 limit) or has reached his inside
+       point. The watchdog only force-completes a stalled passage if
+       he is still at the doorway (radius ≥ 9.5); if he was dragged
+       away mid-passage, it aborts instead — the door closes and he
+       stays where he is, never forced into a room he walked away
+       from. Both paths log; neither hides. */
+    if (state.transit && state.man) {
+      const r = Math.hypot(state.manPos.x, state.manPos.z);
+      const arrived = Math.hypot(state.manPos.x - state.transit.inside.x,
+        state.manPos.z - state.transit.inside.z) < 0.15;
+      if (r >= 10.05 || arrived) {
+        completePassage();
+      } else if (performance.now() - state.transit.startedAt > 8000) {
+        if (r >= 9.5) {
+          console.warn('[hall3d] doorway transit watchdog: completing entry for', state.transit.key);
+          completePassage();
+        } else {
+          abortPassage('man left the doorway during the passage');
+        }
+      }
+    }
+    /* Opening cancelled (Phase 3): if the man was dragged away from
+       the approach point during the swing/flight, the door closes
+       instead of staying open with no one passing through. */
+    if (state.opening && !state.transit && state.man) {
+      const d = state.doors.find((x) => x.key === state.opening.key);
+      if (d) {
+        const ap = RoomManager.approachPoint({ x: d.pos.x, z: d.pos.z }, d.angle, 1.0);
+        if (Math.hypot(state.manPos.x - ap.x, state.manPos.z - ap.z) > 2.5) {
+          cancelOpening('man walked away');
+        }
+      }
+    }
+    /* Walk-out transit progress (Phase 3): 'to-door' runs under room
+       collision until he is past the doorway plane (local z < -0.05);
+       then the hall takes over ('to-hall': hall collision, leaf
+       closing, camera flying home) until he reaches the hall spot.
+       The watchdog finishes a stalled walk-out (no movement for 2 s
+       or 8 s total) by placing him at the hall spot — a logged
+       recovery, never a silent teleport on the normal path. */
+    if (state.exiting && state.cwRoom && state.man) {
+      const ex = state.exiting;
+      const moved = Math.hypot(state.manPos.x - ex.lastX, state.manPos.z - ex.lastZ);
+      if (moved > 0.01) { ex.lastMovedAt = performance.now(); ex.lastX = state.manPos.x; ex.lastZ = state.manPos.z; }
+      if (ex.phase === 'to-door') {
+        const local = state.cwRoom.group.worldToLocal(state.manPos.clone());
+        if (local.z < -0.05) {
+          ex.phase = 'to-hall';
+          state.cwOpen = false;
+          restoreHallFov();
+          closeCWPanel();
+          const back = $('#cwBack');
+          if (back) back.classList.remove('show');
+          const d = state.cwDoor;
+          const spot = RoomManager.returnPlacement({ x: d.pos.x, z: d.pos.z }, d.angle, 1.8);
+          state.manTarget.set(spot.x, 0, spot.z);
+          state.walking = true;
+          beginHallReturn(d);
+        }
+      } else if (ex.phase === 'to-hall') {
+        const d = state.cwDoor;
+        const spot = RoomManager.returnPlacement({ x: d.pos.x, z: d.pos.z }, d.angle, 1.8);
+        if (Math.hypot(state.manPos.x - spot.x, state.manPos.z - spot.z) < 0.15) {
+          finishCourseworkExit(false);
+        }
+      }
+      const stalled = performance.now() - ex.lastMovedAt > 2000 && state.walking;
+      if (state.exiting && (performance.now() - ex.startedAt > 8000 || stalled)) {
+        console.warn('[hall3d] walk-out watchdog: finishing exit for', ex.key);
+        finishCourseworkExit(true);
       }
     }
   }
@@ -2233,15 +2599,16 @@ function tick(dtOverride) {
      ±2.85 m. A hint tap sets panTarget instead. No edge-pan while
      walking (Fix 2) — the camera only follows him and hint taps. */
   if (state.isPortrait && !state.camAnim && !state.opening && !state.worldOpen && !state.lastRoomKey) {
+    const im = state.managers ? state.managers.input : null;
     if (state.panTarget !== null) {
-      state.camX += (state.panTarget - state.camX) * Math.min(1, dt * 4);
+      state.camX += (state.panTarget - state.camX) * (im ? im.followEase(dt, Math.min(1, dt * 4)) : Math.min(1, dt * 4));
       if (Math.abs(state.panTarget - state.camX) < 0.03) {
         state.camX = state.panTarget;
         state.panTarget = null;
       }
     } else if (!state.panHold) {
       const target = followCamX();
-      state.camX += (target - state.camX) * Math.min(1, dt * 5);
+      state.camX += (target - state.camX) * (im ? im.followEase(dt, Math.min(1, dt * 5)) : Math.min(1, dt * 5));
     }
     applyMobileCamera();
     enforceCameraDistance();
@@ -2256,13 +2623,14 @@ function tick(dtOverride) {
     const followX = clamp((state.manPos.x - (-1.3)) * 0.5, -2.0, 2.0);
     /* Keep him in frame on fast drags (D-02a): when he is near the
        frame edge the camera catches up ~3x faster instead of letting
-       him slide out of view. */
-    let k = Math.min(1, dt * 3);
+       him slide out of view. Reduced motion snaps instead of easing. */
+    const im = state.managers ? state.managers.input : null;
+    let k = im ? im.followEase(dt, Math.min(1, dt * 3)) : Math.min(1, dt * 3);
     if (state.screenPos) {
       const sp = state.screenPos(state.manPos.x, 1.0, state.manPos.z);
       if (!sp.behind) {
         const nx = (sp.x / window.innerWidth) * 2 - 1;
-        if (Math.abs(nx) > 0.8) k = Math.min(1, dt * 8);
+        if (Math.abs(nx) > 0.8) k = im ? im.followEase(dt, Math.min(1, dt * 8)) : Math.min(1, dt * 8);
       }
     }
     state.camera.position.x += ((CAM_HOME.x + followX) - state.camera.position.x) * k;
@@ -2292,7 +2660,8 @@ function tick(dtOverride) {
       cx * (1 - nearDoor * 0.5), lerp(2.5, 1.9, nearDoor), lerp(0.35, -0.3, nearDoor)));
     const look = state.cwRoom.group.localToWorld(new THREE.Vector3(
       lerp(cx * 0.6, local.x, nearDoor), 1.0, lerp(4.5, local.z, nearDoor)));
-    const k = Math.min(1, dt * 3);
+    const im = state.managers ? state.managers.input : null;
+    const k = im ? im.followEase(dt, Math.min(1, dt * 3)) : Math.min(1, dt * 3);
     state.camera.position.lerp(camPos, k);
     state.camLook.lerp(look, k);
     state.camera.lookAt(state.camLook);
@@ -2300,33 +2669,42 @@ function tick(dtOverride) {
 
   /* Walking back out: when he is inside the room, is aiming at the
      doorway wall (his target is at/behind the front band) and reaches
-     it, he leaves through the door to the same hall. The front band is
-     the exit zone — generous on purpose, so walking straight back from
-     any bench exits; the walk-back steering (setWalkTarget, keyboard)
-     funnels him to the doorway centre, so the walk-out looks like
-     walking through the door. The target check keeps the entry glide-in
-     (target: 1.4 m inside) from triggering a return. */
-  if (state.cwOpen && state.cwEntered && !state.cwPanelOpen && !state.camAnim) {
+     it, the walk-out transit starts (beginCourseworkExit) — he walks
+     through the doorway under collision, he is not teleported out.
+     The front band is the exit zone — generous on purpose, so walking
+     straight back from any bench exits; the walk-back steering
+     (setWalkTarget, keyboard) funnels him to the doorway centre, so
+     the walk-out looks like walking through the door. The target
+     check keeps the entry glide-in (target: 1.4 m inside) from
+     triggering a return. */
+  if (state.cwOpen && state.cwEntered && !state.cwPanelOpen && !state.camAnim && !state.exiting) {
     const local = state.cwRoom.group.worldToLocal(state.manPos.clone());
     const tLocal = state.cwRoom.group.worldToLocal(state.manTarget.clone());
     if (local.z < 0.8 && tLocal.z < 0.9) {
-      exitCourseworkRoom();
+      beginCourseworkExit();
     }
   }
 
   /* Lamp pendulum: a little spring at rest — the tilt target stays 0 now
-     that the gyroscope is gone; a chain pull kicks it briefly. */
+     that the gyroscope is gone; a chain pull kicks it briefly.
+     Reduced motion: the lamp hangs still, always. */
   if (state.lampPivot) {
-    state.tiltVelX = state.tiltVelX || 0;
-    state.tiltVelY = state.tiltVelY || 0;
-    state.tiltVelX += (state.tiltTarget.x - state.tiltCur.x) * 0.045;
-    state.tiltVelX *= 0.92;
-    state.tiltCur.x += state.tiltVelX;
-    state.tiltVelY += (state.tiltTarget.y - state.tiltCur.y) * 0.045;
-    state.tiltVelY *= 0.92;
-    state.tiltCur.y += state.tiltVelY;
-    state.lampPivot.rotation.z = state.tiltCur.x;
-    state.lampPivot.rotation.x = state.tiltCur.y;
+    const reduced = state.managers ? state.managers.input.reducedMotion : false;
+    if (reduced) {
+      state.lampPivot.rotation.z = 0;
+      state.lampPivot.rotation.x = 0;
+    } else {
+      state.tiltVelX = state.tiltVelX || 0;
+      state.tiltVelY = state.tiltVelY || 0;
+      state.tiltVelX += (state.tiltTarget.x - state.tiltCur.x) * 0.045;
+      state.tiltVelX *= 0.92;
+      state.tiltCur.x += state.tiltVelX;
+      state.tiltVelY += (state.tiltTarget.y - state.tiltCur.y) * 0.045;
+      state.tiltVelY *= 0.92;
+      state.tiltCur.y += state.tiltVelY;
+      state.lampPivot.rotation.z = state.tiltCur.x;
+      state.lampPivot.rotation.x = state.tiltCur.y;
+    }
   }
   /* Pull chain springs back to rest when released. */
   if (!state.chainDrag && state.chainMeshes.length) {

@@ -117,6 +117,15 @@ html.csshall .door-face{background-image:url("assets/door-wood.webp")}
 #hintRight{right:8px}
 #pullHint{position:absolute;z-index:25;pointer-events:none;
   font:600 10px/1.2 var(--mono);color:#8a8371;letter-spacing:.08em;white-space:nowrap}
+/* Keyboard door-select focus label (Phase 3, D-16): the focused door's
+   name, shown over its plaque until Enter walks him there. */
+#doorFocus{position:absolute;z-index:30;transform:translate(-50%,-140%);background:rgba(24,22,16,.88);color:#f4f1e8;
+  font:700 13px/1.2 system-ui,sans-serif;padding:6px 10px;border-radius:8px;pointer-events:none;white-space:nowrap}
+/* Asset failure retry (Phase 3, AssetManager): shown only when a room
+   asset fails to load. */
+#loadRetry{position:absolute;left:50%;top:58%;transform:translateX(-50%);z-index:61;
+  padding:8px 16px;border:1px solid #b9b2a2;border-radius:8px;background:#f8f5ee;color:#2a2620;
+  font:700 14px system-ui,sans-serif;cursor:pointer}
 #bulb{position:absolute;top:0;right:5.5%;width:118px;height:250px;z-index:45;
   transform-origin:50% 0;will-change:transform}
 #bulb .cord{width:2px;height:86px;margin:0 auto;background:linear-gradient(180deg,#8a7a5c,#5d4f38)}
