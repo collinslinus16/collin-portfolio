@@ -249,6 +249,16 @@ function openRoom(key) {
   const room = document.querySelector('.room[data-room="' + key + '"]');
   if (!room) return;
   currentRoom = key;
+  /* Headline hall-only (Phase 1, priority 5): the identity block hides
+     the moment a room starts opening, on desktop and phone, in the 3D
+     hall and in the CSS fallback hall alike. closeRoom restores it. */
+  document.documentElement.classList.add('in-room');
+  /* First load pass (Phase 1): the 3D room's poster (1.42 MB) loads
+     only when its room opens, never with the hall. */
+  if (key === '3d') {
+    const img = room.querySelector('img[data-src]');
+    if (img && !img.src) img.src = img.dataset.src;
+  }
   swingDoor(d.el, true);
   openTimer = setTimeout(() => {
     openTimer = null;
@@ -283,6 +293,8 @@ function closeRoom() {
   /* Cancel a still-pending openRoom timeout, or it would add .open back
      620 ms later and leave the room displayed with no current room. */
   if (openTimer) { clearTimeout(openTimer); openTimer = null; }
+  /* Headline hall-only: back in the hall, the identity block returns. */
+  document.documentElement.classList.remove('in-room');
   const key = currentRoom;
   const d = doorByKey[key];
   const room = document.querySelector('.room[data-room="' + key + '"]');
@@ -565,7 +577,16 @@ function stopGame() { if (game) game.running = false; }
 
 /* ================= My Brain: Bengicela player + visualiser ================= */
 let audioCtx = null, analyser = null, vizRaf = 0;
+/* The Brain preview URL lives in BRAIN.preview (app.js top) and is set
+   on the audio element only when the visitor actually enters the Brain
+   room or presses Play — never at hall load (Phase 1, D-08/E8: zero
+   audio requests until the visitor chooses to play). */
+function ensureBrainSrc() {
+  const a = $("#brainAudio");
+  if (a && !a.getAttribute('src')) a.src = BRAIN.preview;
+}
 function brainEnter() {
+  ensureBrainSrc();
   const a = $("#brainAudio");
   a.volume = 0;
   a.play().catch(() => {});
@@ -895,6 +916,7 @@ function init() {
   const playBtn = $("#brainPlay");
   if (playBtn) playBtn.addEventListener("click", () => {
     const a = $("#brainAudio");
+    ensureBrainSrc();
     if (a.paused) { a.play().catch(() => {}); playBtn.textContent = "⏸ Pause"; startViz(); }
     else { a.pause(); playBtn.textContent = "▶ Play"; }
   });
@@ -913,6 +935,19 @@ function init() {
      through the existing openRoom path — no WebGL or dragging needed. */
   const fbExp = $("#fallbackExperience");
   if (fbExp) fbExp.addEventListener("click", (e) => { e.preventDefault(); openRoom("internship"); });
+  /* First load pass (Phase 1): the CSS hall's asphalt pattern
+     (1.33 MB) loads only if the flat CSS hall is ever shown. The
+     <image> in #roadSvg has no href in the markup; it is set here the
+     first time the csshall fallback activates (bail() or the watchdog
+     below), never on the WebGL path. */
+  const setRoadImg = () => {
+    const img = document.querySelector('#roadSvg image');
+    if (img && !img.getAttribute('href')) img.setAttribute('href', 'assets/asphalt.webp');
+  };
+  if (document.documentElement.classList.contains('csshall')) setRoadImg();
+  new MutationObserver(() => {
+    if (document.documentElement.classList.contains('csshall')) setRoadImg();
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   /* First-paint watchdog: if the 3D hall module never reports in (it
      failed to load entirely, so bail() never ran), show the flat CSS
      hall instead of leaving "Entering the hall" up forever. */

@@ -35,10 +35,12 @@ img{display:block;max-width:100%}
 .door{position:absolute;transform-origin:50% 100%;will-change:transform,left,top;
   background:#e9e2cf;padding:6px;border-radius:3px;
   box-shadow:0 14px 28px rgba(74,56,24,.28),0 3px 8px rgba(74,56,24,.22)}
-.door-face{position:absolute;inset:6px;background-image:url("assets/door-wood.webp");
-  background-size:cover;background-position:center;border-radius:2px;overflow:hidden;
+.door-face{position:absolute;inset:6px;background-size:cover;background-position:center;border-radius:2px;overflow:hidden;
   transform-origin:left center;transition:transform .8s cubic-bezier(.6,.05,.2,1);
   box-shadow:inset 0 0 0 1px rgba(0,0,0,.14)}
+/* Phase 1 load pass: the door wood (0.76 MB) is the flat CSS hall's
+   texture only — it loads solely when the CSS fallback is shown. */
+html.csshall .door-face{background-image:url("assets/door-wood.webp")}
 .door-tint{position:absolute;inset:0;mix-blend-mode:multiply;pointer-events:none}
 .door-shade{position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(180deg,rgba(255,255,255,.12) 0%,rgba(255,255,255,0) 26%,rgba(0,0,0,0) 62%,rgba(0,0,0,.22) 100%)}
@@ -232,11 +234,14 @@ table.grades td.g{font:700 16px var(--mono);color:#ffd479}
 .orb-item::before{content:"○ ";color:#8a8371}
 
 @media (max-width:700px){
-  /* Compact mobile header (revised-design.md §2): name line + drag line
-     only, ≤ 90 px tall. The headline, sub-line, kicker and subtext stay
-     on desktop. */
+  /* Compact mobile header (revised-design.md §2) + Phase 1, priority 5:
+     name line + the ONE-LINE headline "I'm Collin, a developer." +
+     drag line. The sub-line, kicker and full subtext stay desktop-only
+     — the rejected full-introduction mobile layout is NOT restored. */
   .intro{max-width:92%;left:5%;top:3%}
-  .intro .subline,.intro .kicker,.intro .iam,.intro .sub{display:none}
+  .intro .subline,.intro .kicker,.intro .sub{display:none}
+  .intro .iam{display:block;font-size:20px;line-height:1.2;margin-top:4px}
+  .intro .iam br{display:none}
   .mobile-drag{display:block;font:600 14px/1.4 var(--sans);color:#5c564a;margin-top:5px}
   .sub{max-width:92%}
   #bulb{right:3%;width:92px;height:210px;transform-origin:50% 0}
@@ -384,11 +389,23 @@ html.hall3d .wall,html.hall3d #roadSvg,html.hall3d #arc,html.hall3d #walker,html
 html.hall3d #darkness{display:none}
 html.hall3d .intro,html.hall3d .pills{pointer-events:auto}
 
+/* ---------- headline hall-only (Phase 1, priority 5) ---------- */
+/* The identity block (.intro + .pills) shows in the HALL ONLY and hides
+   inside every room, desktop and phone. The state is the `in-room`
+   class on <html>, set by app.js openRoom/closeRoom (HTML rooms) and by
+   hall3d.js enterWorld/returnToHall + enter/exitCourseworkRoom (3D
+   world, Coursework room) — one mechanism for all three room kinds,
+   not a CSS accident. Placed after the hall3d display rules so it wins
+   the tie; !important so no later display rule can resurrect it. */
+html.in-room .intro, html.in-room .pills{display:none !important}
+
 /* ---------- the live drivable 3D world (entered through the 3D door) ---------- */
 #world3d{position:fixed;inset:0;z-index:300;display:none;background:#0b0d0c}
 #world3d.open{display:block;animation:worldIn .45s cubic-bezier(.2,.7,.2,1) both}
 @keyframes worldIn{from{opacity:0}to{opacity:1}}
 #world3dFrame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#0b0d0c}
+#world3dVeil{position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;
+  background:#0b0d0c;color:#f4f1e8;font:600 14px/1.4 var(--mono);letter-spacing:.02em}
 #world3dBack{position:absolute;left:22px;bottom:22px;z-index:2;background:#17150f;color:#9be9a8;
   border:1px solid #3a3a34;padding:11px 18px;border-radius:9px;font:700 15px/1 var(--mono);
   box-shadow:0 8px 20px rgba(0,0,0,.5);cursor:pointer}

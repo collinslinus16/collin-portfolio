@@ -35,7 +35,10 @@
   <svg id="roadSvg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
     <defs>
       <pattern id="asphaltPat" patternUnits="userSpaceOnUse" width="16" height="16">
-        <image href="assets/asphalt.webp" width="16" height="16" preserveAspectRatio="none"></image>
+        <!-- No href here on purpose (Phase 1 load pass): app.js sets it
+             only if the flat CSS hall is ever shown, so the 1.33 MB
+             asphalt image never loads on the WebGL path. -->
+        <image width="16" height="16" preserveAspectRatio="none"></image>
       </pattern>
     </defs>
     <path d="M-2,102 C10,88 24,72 36,62 C41,57 46,53 50,51 C48,62 42,76 34,88 C30,94 26,98 22,102 Z" fill="url(#asphaltPat)"></path>
@@ -115,6 +118,9 @@
      only when the door is first opened. -->
 <div id="world3d" aria-hidden="true">
   <iframe id="world3dFrame" title="The drivable 3D world" allow="autoplay; fullscreen" sandbox="allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups"></iframe>
+  <!-- Dark veil over the iframe until 3d/ paints (Phase 1, D-18): an
+       iframe document is blank white before its first paint. -->
+  <div id="world3dVeil" hidden>Loading the 3D world…</div>
   <button id="world3dBack">&larr; cd .. &middot; Back to the Hall</button>
   <p id="world3dNote" hidden>The 3D world did not load. <a href="3d/" target="_blank" rel="noopener">Open it directly &nearr;</a></p>
 </div>
@@ -133,7 +139,10 @@
   </div>
 </div>
 
-<audio id="brainAudio" loop preload="metadata" src="https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/e5/0b/bf/e50bbf6c-3397-16be-2bf1-07f569b93b8d/mzaf_10822354127862059446.plus.aac.p.m4a"></audio>
+<!-- No src, preload="none" (Phase 1, D-08/E8): the Brain preview is
+     requested only when the visitor enters the Brain room or presses
+     Play (app.js ensureBrainSrc). Nothing audio loads with the hall. -->
+<audio id="brainAudio" loop preload="none"></audio>
 
 <!-- ================= 1 · My Journey So Far — living transit map ================= -->
 <section class="room" data-room="journey">
@@ -164,7 +173,10 @@
     <div class="room-card">
       <h2><span class="path">~/3d</span>The Drivable 3D World</h2>
       <p>My first portfolio — a whole island you drive around in a car. A Toronto layer with missions, and a 2D fallback for any device.</p>
-      <img src="assets/pyramid-poster.jpg" alt="A screenshot from inside the drivable 3D world" style="border-radius:12px;margin-top:18px">
+      <!-- data-src on purpose (Phase 1 load pass): app.js sets src only
+           when this room opens, so the 1.42 MB poster never loads with
+           the hall. -->
+      <img data-src="assets/pyramid-poster.jpg" alt="A screenshot from inside the drivable 3D world" style="border-radius:12px;margin-top:18px">
       <p style="font-size:13px;color:#cfc9b8">Straight from the 3D world — a screenshot from inside it.</p>
       <div class="cards">
         <div class="card"><h3>🕹️ SpiderBall prototype</h3><p>A ball game inside the 3D world — find it on the island and bounce it around.</p></div>
