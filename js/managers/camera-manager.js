@@ -54,8 +54,48 @@ export const CameraView = {
 export const ROOM_FRAMING = {
   coursework: {
     fovDesk: 62, fovMob: 68,
-    entryCam: [0, 2.5, 0.35], entryLook: [0, 1.0, 4.5],
-    note: 'Side benches sit ~42° off the doorway axis; 62° desktop FOV shows all four on entry. Portrait 68° still cannot show all four at once — they come into view as the camera pans with the man (Phase 4 must solve this per room, not by removing furniture).',
+    entryCam: [0, 2.5, 0.7], entryLook: [0, 1.0, 4.5],
+    note: 'Side benches sit ~42° off the doorway axis; 62° desktop FOV shows all four on entry. Portrait 68° still cannot show all four at once — they come into view as the camera pans with the man (Phase 4 must solve this per room, not by removing furniture). Entry camera at local z 0.7: the Phase 4 front wall (z 0.3, lintel above 2.3 m) puts the old z 0.35 camera inside the lintel.',
+  },
+  ai: {
+    fovDesk: 62, fovMob: 68,
+    entryCam: [0, 2.5, 0.7], entryLook: [0, 1.0, 4.5],
+    note: 'Three workbenches across the back wall; the experiment shelf is on the right wall and comes into view as the camera pans with the man.',
+  },
+  academic: {
+    fovDesk: 62, fovMob: 68,
+    entryCam: [0, 2.5, 0.7], entryLook: [0, 1.1, 4.5],
+    note: 'GPA centrepiece on its pedestal centre-room; transcript plaques on the back wall; skills/modes boards on the side walls.',
+  },
+  internship: {
+    fovDesk: 62, fovMob: 68,
+    entryCam: [0, 2.5, 0.7], entryLook: [0, 1.0, 4.5],
+    note: 'Role Fit screen centre-room; experience cards on the back wall; availability board right, contact desk front-left.',
+  },
+  contact: {
+    fovDesk: 62, fovMob: 68,
+    entryCam: [0, 2.5, 0.7], entryLook: [0, 1.2, 4.6],
+    note: 'Pegboard fills the back wall; message desk centre-room.',
+  },
+  resume: {
+    fovDesk: 62, fovMob: 68,
+    entryCam: [0, 2.6, 0.7], entryLook: [0, 1.0, 4.0],
+    note: 'Six orbs on floor discs across the room; snapshot board on the back wall; shortcuts desk front-right.',
+  },
+  github: {
+    fovDesk: 62, fovMob: 68,
+    entryCam: [0, 2.5, 0.7], entryLook: [0, 1.2, 4.6],
+    note: 'Contribution grid fills the back wall; flagship panels on the side walls.',
+  },
+  brain: {
+    fovDesk: 62, fovMob: 68,
+    entryCam: [0, 2.5, 0.7], entryLook: [0, 1.0, 4.5],
+    note: 'Idea Wall on the back wall; journal cards left, Creator Corner right, music desk back-right.',
+  },
+  journey: {
+    fovDesk: 62, fovMob: 68,
+    entryCam: [0, 2.5, 0.7], entryLook: [0, 1.2, 4.6],
+    note: 'Six station pedestals on an arc across the back; intro board left, photo frame right.',
   },
 };
 
