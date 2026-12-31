@@ -359,24 +359,39 @@ export function drawCWSqlScreen(g, W, H, grades, rows, note) {
   g.fillStyle = '#0d120d'; g.fillRect(0, 0, W, H);
   g.textAlign = 'left'; g.textBaseline = 'alphabetic';
   g.fillStyle = '#9be9a8'; g.font = '700 38px ui-monospace, monospace';
-  g.fillText('COMP 1238 — SQL preview', 48, 62);
+  g.fillText('COMP 1238 — SQL preview', 48, 56);
+  /* Four queries (Dec 31): the panel used to show one. Q1's WHERE is
+     LIKE 'A%' so it returns exactly the five A-rows below (the old
+     >= 'A' would also match the B row). All four run against the real
+     fall_2026 grades in data/grades.json: 6 courses, 5 A-rows, the one
+     B is COMP 1236, grouped counts A+ 1 · A 3 · A− 1 · B 1. */
   g.fillStyle = '#e6e1d3'; g.font = '400 30px ui-monospace, monospace';
-  const q = ['SELECT course, grade', 'FROM fall_2026', "WHERE grade >= 'A'", 'ORDER BY grade;'];
-  q.forEach((line, i) => g.fillText(line, 48, 122 + i * 40));
-  let y = 122 + 3 * 40 + 40;
-  g.fillStyle = '#9be9a8'; g.font = '700 28px ui-monospace, monospace';
+  const q = ['SELECT course, grade', 'FROM fall_2026', "WHERE grade LIKE 'A%'", 'ORDER BY grade;'];
+  q.forEach((line, i) => g.fillText(line, 48, 100 + i * 30));
+  let y = 224;
+  g.fillStyle = '#9be9a8'; g.font = '700 26px ui-monospace, monospace';
   g.fillText('COURSE', 48, y); g.fillText('GRADE', 560, y);
   y += 12;
   g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 2;
   g.beginPath(); g.moveTo(48, y); g.lineTo(W - 48, y); g.stroke();
-  y += 42;
-  g.font = '400 30px ui-monospace, monospace';
+  y += 26;
+  g.font = '400 26px ui-monospace, monospace';
   (rows || cwSQLRows(grades)).forEach((r) => {
     g.fillStyle = '#e6e1d3'; g.fillText(r.code, 48, y);
     g.fillStyle = '#ffd479'; g.fillText(r.grade, 560, y);
-    y += 42;
+    y += 26;
   });
-  g.fillStyle = '#8a8371'; g.font = '400 24px ui-monospace, monospace';
+  g.font = '400 24px ui-monospace, monospace';
+  g.fillStyle = '#8a8371'; g.fillText('-- 2 · How many courses?', 48, 398);
+  g.fillStyle = '#e6e1d3'; g.fillText('SELECT COUNT(*) AS total FROM fall_2026;', 48, 424);
+  g.fillStyle = '#9be9a8'; g.fillText('→ 6', 760, 424);
+  g.fillStyle = '#8a8371'; g.fillText('-- 3 · The one B', 48, 450);
+  g.fillStyle = '#e6e1d3'; g.fillText("SELECT course FROM fall_2026 WHERE grade = 'B';", 48, 476);
+  g.fillStyle = '#9be9a8'; g.fillText('→ COMP 1236', 700, 476);
+  g.fillStyle = '#8a8371'; g.fillText('-- 4 · Grades, grouped', 48, 502);
+  g.fillStyle = '#e6e1d3'; g.fillText('SELECT grade, COUNT(*) n FROM fall_2026 GROUP BY grade;', 48, 528);
+  g.fillStyle = '#9be9a8'; g.fillText('→ A+ 1 · A 3 · A− 1 · B 1', 48, 554);
+  g.fillStyle = '#8a8371'; g.font = '400 22px ui-monospace, monospace';
   g.fillText(note || 'Rendered live from data/grades.json.', 48, H - 32);
 }
 
@@ -410,7 +425,7 @@ export function drawCWWebScreen(g, W, H) {
 function buildCoursework(ctx, door) {
   const desc = newDesc(ctx, 'coursework', door);
   const group = makeShell(ctx, {
-    wallColor: 0xefe8d8, floorColor: 0x9a7b52, ceilColor: 0xf8f5ef,
+    wallColor: 0xefe8d8, floorColor: 0x9a7b52, ceilColor: 0xe3cf9f,
   });
   desc.group = group;
   const grades = gradesOf(ctx.data);
@@ -498,7 +513,7 @@ function buildCoursework(ctx, door) {
 function buildAcademic(ctx, door) {
   const desc = newDesc(ctx, 'academic', door);
   const group = makeShell(ctx, {
-    wallColor: 0xf5efe2, floorColor: 0xd8cfbc, ceilColor: 0xfbf8f1,
+    wallColor: 0xf5efe2, floorColor: 0xd8cfbc, ceilColor: 0xe3cf9f,
     lightColor: 0xfff2dd,
   });
   desc.group = group;
@@ -599,7 +614,7 @@ function buildAcademic(ctx, door) {
 function buildExperience(ctx, door) {
   const desc = newDesc(ctx, 'internship', door);
   const group = makeShell(ctx, {
-    wallColor: 0xe9e2cf, floorColor: 0x8a6f4d, ceilColor: 0xf8f5ef,
+    wallColor: 0xe9e2cf, floorColor: 0x8a6f4d, ceilColor: 0xe3cf9f,
     lightColor: 0xfff2dd,
   });
   desc.group = group;
@@ -680,7 +695,7 @@ function buildExperience(ctx, door) {
 function buildContact(ctx, door) {
   const desc = newDesc(ctx, 'contact', door);
   const group = makeShell(ctx, {
-    wallColor: 0xf5efe2, floorColor: 0x9a7b52, ceilColor: 0xfbf8f1,
+    wallColor: 0xf5efe2, floorColor: 0x9a7b52, ceilColor: 0xe3cf9f,
     lightColor: 0xffe6c0,
   });
   desc.group = group;
@@ -1114,7 +1129,7 @@ function buildBrain(ctx, door) {
 function buildJourney(ctx, door) {
   const desc = newDesc(ctx, 'journey', door);
   const group = makeShell(ctx, {
-    wallColor: 0xf5f1e8, floorColor: 0xd8cfbc, ceilColor: 0xf8f5ef,
+    wallColor: 0xf5f1e8, floorColor: 0xd8cfbc, ceilColor: 0xe3cf9f,
     lightColor: 0xfff2dd,
   });
   desc.group = group;
