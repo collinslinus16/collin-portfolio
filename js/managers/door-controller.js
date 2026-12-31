@@ -67,11 +67,25 @@ export class DoorController {
   /* Request an open. Legal only from CLOSED with no door already
      open. Returns true when the open starts; false when refused —
      and the refusal is recorded as BLOCKED with a reason, never
-     silently swallowed, so the hall can say why (and clear it). */
+     silently swallowed, so the hall can say why (and clear it).
+     A stale BLOCKED (a refusal whose leaf has since finished
+     closing, or a refusal made while a room was active) clears
+     on the next fresh request: BLOCKED always resolves, never
+     wedges the doors until reload (Phase 5, D-5.1 — a drag-drop
+     onto a second door during a leaf close refused into BLOCKED
+     and no caller ever cleared it). */
   requestOpen(key) {
+    if (this.state === DoorState.BLOCKED) {
+      /* Stale refusal: the door is closed (or was never open) —
+         clear it and treat this as the fresh open it is. */
+      this.state = DoorState.CLOSED;
+      this.key = null;
+      this.blockReason = null;
+    }
     if (this.state !== DoorState.CLOSED) {
+      const was = this.state;
       this.state = DoorState.BLOCKED;
-      this.blockReason = 'door ' + (this.key || key) + ' is ' + this.state;
+      this.blockReason = 'door ' + (this.key || key) + ' is ' + was;
       return false;
     }
     this.key = key;
@@ -115,11 +129,15 @@ export class DoorController {
     return true;
   }
 
-  /* The leaf is back at 0. Legal only from CLOSING. */
+  /* The leaf is back at 0. Legal from CLOSING — and from BLOCKED:
+     a refusal recorded while the leaf was closing must not swallow
+     the close that follows it (Phase 5, D-5.1). The leaf DID close,
+     so the controller is CLOSED either way. */
   markClosed() {
-    if (this.state !== DoorState.CLOSING) return false;
+    if (this.state !== DoorState.CLOSING && this.state !== DoorState.BLOCKED) return false;
     this.state = DoorState.CLOSED;
     this.key = null;
+    this.blockReason = null;
     return true;
   }
 

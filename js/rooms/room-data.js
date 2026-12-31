@@ -81,7 +81,12 @@ export const ROOM_DEFS = {
     ],
   },
   internship: {
-    exit: { x: -2.9, z: 0.9, half: 0.45 },
+    /* Phase 5, D-5.2: pad was front-LEFT (-2.9, 0.9) — the contact
+       desk's approach point (-2.6, 0.95) sat 0.30 m from the pad,
+       so walking to the desk fired the exit trigger and the desk
+       could never be reached. Pad moved to front-RIGHT; nearest
+       approach is now the Role Fit screen at 3.41 m. */
+    exit: { x: 2.9, z: 0.9, half: 0.45 },
     solids: [
       { cx: 0, cz: 3.6, hx: 1.0, hz: 0.45, tag: 'screen:rolefit' },
       { cx: -2.6, cz: 1.8, hx: 0.8, hz: 0.4, tag: 'desk:contact' },
@@ -106,7 +111,12 @@ export const ROOM_DEFS = {
     ],
   },
   brain: {
-    exit: { x: -2.9, z: 0.9, half: 0.45 },
+    /* Phase 5, D-5.2: pad was front-LEFT (-2.9, 0.9) — the side
+       table's approach point (-2.6, 1.35) sat 0.54 m from the pad,
+       so walking to the table fired the exit trigger. Pad moved
+       to front-RIGHT; nearest approach is now the music desk at
+       2.91 m. */
+    exit: { x: 2.9, z: 0.9, half: 0.45 },
     solids: [
       { cx: 2.2, cz: 4.6, hx: 0.95, hz: 0.42, tag: 'desk:music' },
       { cx: -2.6, cz: 2.2, hx: 0.4, hz: 0.4, tag: 'table:side' },
