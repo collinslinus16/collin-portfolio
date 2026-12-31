@@ -1003,6 +1003,12 @@ function bindInteraction() {
       const local = state.cwRoom.group.worldToLocal(new THREE.Vector3(tx, 0, tz));
       local.x = clamp(local.x, -3.1, 3.1);
       local.z = clamp(local.z, 0.2, 4.95);
+      /* A walk target in the front band is a walk out of the door: steer
+         it to the doorway itself (centre, just inside the mat), the way
+         the hall snaps a click near a door to that door's approach
+         point. Without the z snap, a click at z 0.8–1.2 would stop him
+         just short of the exit zone. */
+      if (local.z < 1.2) { local.x = clamp(local.x, -0.65, 0.65); local.z = 0.2; }
       const wpt = state.cwRoom.group.localToWorld(local);
       state.manTarget.set(wpt.x, 0, wpt.z);
       state.walking = true;
@@ -1248,8 +1254,8 @@ function openDoor(d) {
       const inside = state.cwRoom.group.localToWorld(new THREE.Vector3(0, 0, 1.4));
       state.manTarget.set(inside.x, 0, inside.z);
       state.walking = true;
-      const camPos = state.cwRoom.group.localToWorld(new THREE.Vector3(0, 2.3, 0.9));
-      const camLook = state.cwRoom.group.localToWorld(new THREE.Vector3(0, 1.05, 4.6));
+      const camPos = state.cwRoom.group.localToWorld(new THREE.Vector3(0, 2.5, 0.35));
+      const camLook = state.cwRoom.group.localToWorld(new THREE.Vector3(0, 1.0, 4.5));
       animateCamera(camPos, camLook, 0.8, () => enterCourseworkRoom(d));
     } else {
       if (window.PORTFOLIO && window.PORTFOLIO.openRoom) {
@@ -1476,13 +1482,13 @@ function drawCWWebScreen(g, W, H) {
 }
 function cwLabelTexture(text) {
   const c = document.createElement('canvas');
-  c.width = 512; c.height = 128;
+  c.width = 1024; c.height = 256;
   const g = c.getContext('2d');
-  g.fillStyle = '#f8f5ee'; g.fillRect(0, 0, 512, 128);
-  g.strokeStyle = '#b9b2a2'; g.lineWidth = 6; g.strokeRect(8, 8, 496, 112);
-  g.fillStyle = '#2a2620'; g.font = '700 54px system-ui, sans-serif';
+  g.fillStyle = '#f8f5ee'; g.fillRect(0, 0, 1024, 256);
+  g.strokeStyle = '#b9b2a2'; g.lineWidth = 12; g.strokeRect(16, 16, 992, 224);
+  g.fillStyle = '#2a2620'; g.font = '700 108px system-ui, sans-serif';
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(text, 256, 66);
+  g.fillText(text, 512, 132);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
@@ -1498,7 +1504,7 @@ function refreshCWSQL() {
 
 /* One workstation: table, monitor with a live canvas screen, keyboard,
    and a label plaque above. Primitive-built; the screen is the content. */
-function buildCWBench(key, label, screenCanvas) {
+function buildCWBench(key, label, screenCanvas, endLabel) {
   const bench = new THREE.Group();
   const wood = new THREE.MeshStandardMaterial({ color: 0x6b4e2e, roughness: 0.6 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x3a2f24, roughness: 0.8 });
@@ -1533,10 +1539,24 @@ function buildCWBench(key, label, screenCanvas) {
   kb.position.set(0, 1.0, 0.12);
   bench.add(kb);
   const plaque = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.85, 0.21),
+    new THREE.PlaneGeometry(1.5, 0.375),
     new THREE.MeshStandardMaterial({ map: cwLabelTexture(label), roughness: 0.7 }));
   plaque.position.set(0, 2.08, -0.22);
   bench.add(plaque);
+  /* Doorway-facing label on the bench end nearest the door: the side
+     benches face the room centre, so from the entry camera their main
+     plaques are edge-on. This end plaque faces the doorway, so the
+     workstation reads from the entry camera. SQL's doorway-facing end
+     is bench-local +x, Web dev's is bench-local -x. */
+  if (endLabel) {
+    const s = key === 'sql' ? 1 : -1;
+    const end = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.8, 0.2),
+      new THREE.MeshStandardMaterial({ map: cwLabelTexture(label), roughness: 0.7 }));
+    end.position.set(s * 0.97, 1.35, 0);
+    end.rotation.y = s * Math.PI / 2;
+    bench.add(end);
+  }
   bench.userData.key = key;
   return { group: bench, tex, hitMeshes: [face, screen, top] };
 }
@@ -1639,8 +1659,8 @@ function buildCourseworkRoom() {
   drawCWSqlScreen(screens.sql.getContext('2d'), 1024, 640);
   drawCWWebScreen(screens.webdev.getContext('2d'), 1024, 640);
   state.cwSQLCanvas = screens.sql;
-  const place = (key, label, x, z, rotY) => {
-    const b = buildCWBench(key, label, screens[key]);
+  const place = (key, label, x, z, rotY, endLabel) => {
+    const b = buildCWBench(key, label, screens[key], endLabel);
     b.group.position.set(x, 0, z);
     b.group.rotation.y = rotY;
     room.add(b.group);
@@ -1651,8 +1671,8 @@ function buildCourseworkRoom() {
   };
   place('networks', 'NETWORKS', -2.2, 4.9, Math.PI);
   place('linux', 'LINUX', 2.2, 4.9, Math.PI);
-  place('sql', 'SQL', -3.3, 2.6, Math.PI / 2);
-  place('webdev', 'WEB DEV', 3.3, 2.6, -Math.PI / 2);
+  place('sql', 'SQL', -3.3, 2.6, Math.PI / 2, true);
+  place('webdev', 'WEB DEV', 3.3, 2.6, -Math.PI / 2, true);
 
   state.scene.add(room);
   state.cwRoom = { group: room, door: d };
@@ -1857,6 +1877,10 @@ function tick(dtOverride) {
         const local = state.cwRoom.group.worldToLocal(state.manTarget.clone());
         local.x = clamp(local.x + mx, -3.1, 3.1);
         local.z = clamp(local.z + mz, 0.2, 4.95);
+        /* Walking back (S / Down) in the front band funnels him to the
+           doorway centre, so holding S from any bench walks him out.
+           Explicit left/right input is respected (no funnel then). */
+        if (mz < 0 && mx === 0 && local.z < 1.2) local.x = lerp(local.x, 0, 0.3);
         const wpt = state.cwRoom.group.localToWorld(local);
         state.manTarget.set(wpt.x, 0, wpt.z);
         state.walking = true;
@@ -1911,14 +1935,22 @@ function tick(dtOverride) {
     state.camera.lookAt(state.camLook);
   }
 
-  /* Coursework room camera (Step 4): the camera sits near the doorway
-     and looks at the benches, panning sideways with the man so all four
-     workstations stay reachable. Frozen while a bench card is open. */
+  /* Coursework room camera (Step 4): the camera sits at the doorway and
+     looks at the benches, panning sideways with the man so all four
+     workstations stay reachable. Frozen while a bench card is open.
+     Near the door it swings back through the doorway and turns onto the
+     man, so he stays in frame all the way to the exit mat — he must
+     never walk out of view unseen on the way out. The swing passes
+     through the doorway opening (camera drops to y 1.9), never through
+     the lintel above it. */
   if (state.cwOpen && !state.camAnim && !state.cwPanelOpen) {
     const local = state.cwRoom.group.worldToLocal(state.manPos.clone());
     const cx = clamp(local.x * 0.55, -1.2, 1.2);
-    const camPos = state.cwRoom.group.localToWorld(new THREE.Vector3(cx, 2.3, 0.9));
-    const look = state.cwRoom.group.localToWorld(new THREE.Vector3(cx * 0.6, 1.05, 4.6));
+    const nearDoor = clamp((1.8 - local.z) / 1.2, 0, 1);
+    const camPos = state.cwRoom.group.localToWorld(new THREE.Vector3(
+      cx * (1 - nearDoor * 0.5), lerp(2.5, 1.9, nearDoor), lerp(0.35, -0.3, nearDoor)));
+    const look = state.cwRoom.group.localToWorld(new THREE.Vector3(
+      lerp(cx * 0.6, local.x, nearDoor), 1.0, lerp(4.5, local.z, nearDoor)));
     const k = Math.min(1, dt * 3);
     state.camera.position.lerp(camPos, k);
     state.camLook.lerp(look, k);
@@ -1926,13 +1958,17 @@ function tick(dtOverride) {
   }
 
   /* Walking back out: when he is inside the room, is aiming at the
-     doorway (his target is at/behind it) and steps onto the exit mat,
-     he leaves through the door to the same hall. The target check keeps
-     the entry glide-in (target: 1.4 m inside) from triggering a return. */
+     doorway wall (his target is at/behind the front band) and reaches
+     it, he leaves through the door to the same hall. The front band is
+     the exit zone — generous on purpose, so walking straight back from
+     any bench exits; the walk-back steering (setWalkTarget, keyboard)
+     funnels him to the doorway centre, so the walk-out looks like
+     walking through the door. The target check keeps the entry glide-in
+     (target: 1.4 m inside) from triggering a return. */
   if (state.cwOpen && state.cwEntered && !state.cwPanelOpen && !state.camAnim) {
     const local = state.cwRoom.group.worldToLocal(state.manPos.clone());
     const tLocal = state.cwRoom.group.worldToLocal(state.manTarget.clone());
-    if (local.z < 0.45 && Math.abs(local.x) < 0.9 && tLocal.z < 0.5) {
+    if (local.z < 0.8 && tLocal.z < 0.9) {
       exitCourseworkRoom();
     }
   }
