@@ -50,6 +50,14 @@ const DESK_FOV = 44;
    one shared hall; only the camera moves. */
 const MOB_Y = 1.9, MOB_Z = 6.0, MOB_LOOK_Y = 1.35, MOB_LOOK_Z = -6.5;
 const MOB_FOV = 62;
+/* Coursework room FOV (fix: all four benches visible on entry). The side
+   benches sit ~42° off the doorway axis, so the hall's 44° desktop FOV
+   (35° horizontal half-angle) cannot show them; the room widens to 62°
+   while inside and restores the hall FOV on exit. Portrait is already
+   62° and goes to 68° — still too narrow to show all four benches on a
+   phone, where they come into view as the camera pans with the man. */
+const ROOM_FOV_DESK = 62;
+const ROOM_FOV_MOB = 68;
 const CAMX_MIN = -2.85, CAMX_MAX = 2.85, LEAD = 1.55;
 /* How far toward the wall the stickman may walk (manTarget z clamp).
    The centre doors' approach points sit at z ≈ −8.97 (door centre z ≈ −9.97
@@ -918,7 +926,7 @@ function layoutCamera(initial) {
   state._overlaysDirty = true; /* projections change on resize/orientation */
   const cam = state.camera;
   cam.aspect = w / h;
-  cam.fov = portrait ? MOB_FOV : DESK_FOV;
+  cam.fov = state.cwOpen ? (portrait ? ROOM_FOV_MOB : ROOM_FOV_DESK) : (portrait ? MOB_FOV : DESK_FOV);
   cam.updateProjectionMatrix();
   state.renderer.setSize(w, h);
   if (initial || (!state.opening && !state.camAnim && !state.worldOpen && !state.lastRoomKey)) {
@@ -933,6 +941,20 @@ function layoutCamera(initial) {
     /* Non-initial desktop: the tick follow owns the camera — do not snap
        it back to CAM_HOME on resize (Fix 2). */
   }
+}
+
+/* Coursework room FOV: widen on entry, restore the hall FOV on exit.
+   layoutCamera() is room-aware too, so a resize/orientation change
+   inside the room keeps the room FOV. */
+function applyRoomFov() {
+  const cam = state.camera;
+  cam.fov = state.isPortrait ? ROOM_FOV_MOB : ROOM_FOV_DESK;
+  cam.updateProjectionMatrix();
+}
+function restoreHallFov() {
+  const cam = state.camera;
+  cam.fov = state.isPortrait ? MOB_FOV : DESK_FOV;
+  cam.updateProjectionMatrix();
 }
 
 /* ---------------- interaction: drag the man, pull the chain ---------------- */
@@ -1003,12 +1025,17 @@ function bindInteraction() {
       const local = state.cwRoom.group.worldToLocal(new THREE.Vector3(tx, 0, tz));
       local.x = clamp(local.x, -3.1, 3.1);
       local.z = clamp(local.z, 0.2, 4.95);
-      /* A walk target in the front band is a walk out of the door: steer
-         it to the doorway itself (centre, just inside the mat), the way
-         the hall snaps a click near a door to that door's approach
-         point. Without the z snap, a click at z 0.8–1.2 would stop him
-         just short of the exit zone. */
-      if (local.z < 1.2) { local.x = clamp(local.x, -0.65, 0.65); local.z = 0.2; }
+      /* A walk target on the exit runner (marked EXIT, centre aisle) or
+         in the front band is a walk out of the door: steer it to the
+         doorway itself (centre, just inside the runner), the way the
+         hall snaps a click near a door to that door's approach point.
+         The runner is the only floor a click can reach toward the door
+         — the doorway itself sits behind the entry camera, so without
+         this snap a click at the bottom of the screen would stop him
+         mid-room, short of the exit zone. */
+      if (local.z < 1.2 || (Math.abs(local.x) < 1.3 && local.z < 3.4)) {
+        local.x = clamp(local.x, -0.65, 0.65); local.z = 0.2;
+      }
       const wpt = state.cwRoom.group.localToWorld(local);
       state.manTarget.set(wpt.x, 0, wpt.z);
       state.walking = true;
@@ -1251,6 +1278,7 @@ function openDoor(d) {
          door — the .room panel stays only as the no-WebGL fallback. */
       if (!state.cwRoom) buildCourseworkRoom();
       state.cwRoom.group.updateMatrixWorld(true);
+      applyRoomFov(); /* widen for the room during the entry flight */
       const inside = state.cwRoom.group.localToWorld(new THREE.Vector3(0, 0, 1.4));
       state.manTarget.set(inside.x, 0, inside.z);
       state.walking = true;
@@ -1561,6 +1589,42 @@ function buildCWBench(key, label, screenCanvas, endLabel) {
   return { group: bench, tex, hitMeshes: [face, screen, top] };
 }
 
+/* Exit runner texture (768 x 1024 canvas; the runner is 2.4 m wide (x)
+   by 2.9 m long (z), canvas top = the door side). Dark green with a
+   lighter border, chevrons pointing toward the door, and EXIT written
+   once for each approach side — upright in canvas coords reads from the
+   bench side, rotated 180° reads from the doorway — so the word is
+   legible whichever way the visitor approaches it. The runner is wide
+   on purpose: the in-room camera pans sideways with the man, so the
+   bottom-centre of the screen lands up to ~1 m off the room centre —
+   a narrow runner would miss the natural exit click. */
+function cwExitRunnerTexture() {
+  const c = document.createElement('canvas');
+  c.width = 768; c.height = 1024;
+  const g = c.getContext('2d');
+  g.fillStyle = '#2c4632'; g.fillRect(0, 0, 768, 1024);
+  g.strokeStyle = '#7fb08a'; g.lineWidth = 10; g.strokeRect(14, 14, 740, 996);
+  g.strokeStyle = '#9be9a8'; g.lineWidth = 16; g.lineJoin = 'round'; g.lineCap = 'round';
+  /* Chevrons pointing toward the door (canvas up = door side). */
+  [300, 480, 660].forEach((cy) => {
+    g.beginPath();
+    g.moveTo(244, cy + 52); g.lineTo(384, cy - 52); g.lineTo(524, cy + 52);
+    g.stroke();
+  });
+  /* EXIT, once per approach side. */
+  g.fillStyle = '#f4f1e8'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '700 92px system-ui, sans-serif';
+  g.fillText('EXIT', 384, 880); /* upright in canvas coords: reads from the bench side */
+  g.save();
+  g.translate(384, 130); g.rotate(Math.PI);
+  g.fillText('EXIT', 0, 0); /* rotated 180°: reads from the doorway */
+  g.restore();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
 function buildCourseworkRoom() {
   const d = state.doors.find((x) => x.key === 'coursework');
   const room = new THREE.Group();
@@ -1603,13 +1667,19 @@ function buildCourseworkRoom() {
   const lintel = new THREE.Mesh(new THREE.BoxGeometry(CW.doorW + 0.3, CW.h - CW.doorH, 0.12), jambMat);
   lintel.position.set(0, (CW.doorH + CW.h) / 2, 0);
   room.add(lintel);
-  /* Exit mat on the floor by the doorway — walk onto it to leave. */
-  const mat = new THREE.Mesh(
-    new THREE.BoxGeometry(1.2, 0.02, 0.45),
-    new THREE.MeshStandardMaterial({ color: 0x2c4632, roughness: 0.9 }));
-  mat.position.set(0, 0.012, 0.55);
-  mat.receiveShadow = true;
-  room.add(mat);
+  /* Exit runner down the centre aisle — the way back out. A marked,
+     clickable exit zone: walk or click/tap onto it and the man walks
+     out through the doorway (see the snap in setWalkTarget). It runs
+     from the doorway to just short of the side benches, so a click on
+     it is reachable from anywhere in the room — the doorway itself
+     sits behind the entry camera and cannot be clicked directly. */
+  const runner = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.4, 2.9),
+    new THREE.MeshStandardMaterial({ map: cwExitRunnerTexture(), roughness: 0.9 }));
+  runner.rotation.x = -Math.PI / 2;
+  runner.position.set(0, 0.012, 1.9);
+  runner.receiveShadow = true;
+  room.add(runner);
   /* Chalkboard on the back wall, between the two back benches: the
      panel's own title and intro line, nothing invented. */
   const boardC = document.createElement('canvas');
@@ -1646,8 +1716,14 @@ function buildCourseworkRoom() {
   light2.position.set(0, 2.6, 0.8);
   room.add(light2);
 
-  /* Four workstations. Back wall: Networking (left) + Linux (right).
-     Side walls: SQL (left) + Web dev (right), facing the room centre. */
+  /* Four workstations, all facing the doorway so their screens and
+     plaques read from the entry camera. Networking + Linux on the back
+     wall; SQL + Web dev flanking the centre aisle mid-room. The side
+     benches used to stand on the side walls facing the room centre —
+     from the doorway their screens were edge-on and the benches sat
+     outside the frame, so no per-bench label was visible on entry.
+     Their doorway-facing end plaques are no longer needed now that
+     the main plaques face the camera. */
   const screens = {
     networks: cwMakeCanvas(),
     linux: cwMakeCanvas(),
@@ -1669,10 +1745,10 @@ function buildCourseworkRoom() {
     state.cwBenchHitMeshes.push(...b.hitMeshes);
     if (key === 'sql') state.cwSQLTex = b.tex;
   };
-  place('networks', 'NETWORKS', -2.2, 4.9, Math.PI);
+  place('networks', 'NETWORKING', -2.2, 4.9, Math.PI);
   place('linux', 'LINUX', 2.2, 4.9, Math.PI);
-  place('sql', 'SQL', -3.3, 2.6, Math.PI / 2, true);
-  place('webdev', 'WEB DEV', 3.3, 2.6, -Math.PI / 2, true);
+  place('sql', 'SQL', -2.4, 3.8, Math.PI, false);
+  place('webdev', 'WEB DEV', 2.4, 3.8, Math.PI, false);
 
   state.scene.add(room);
   state.cwRoom = { group: room, door: d };
@@ -1686,6 +1762,7 @@ function enterCourseworkRoom(d) {
   state.opening = null;
   state.cwOpen = true;
   state.cwEntered = true;
+  applyRoomFov(); /* belt and braces — also set at flight start */
   state.cwDoor = d;
   state.lastRoomKey = 'coursework';
   const inside = state.cwRoom.group.localToWorld(new THREE.Vector3(0, 0, 1.4));
@@ -1706,6 +1783,7 @@ function exitCourseworkRoom() {
   if (!state.cwOpen) return;
   state.cwOpen = false;
   state.cwEntered = false;
+  restoreHallFov();
   closeCWPanel();
   const back = $('#cwBack');
   if (back) back.classList.remove('show');
