@@ -404,9 +404,14 @@ html.hall3d .pills { display: none !important; }
 html.hall3d #hallLoading, html.csshall #hallLoading{display:none}
 
 /* Plain recruiter fallback row: one quiet text line under the world,
-   always visible — Email · PDF · Experience. Not a second design. */
+   always visible — Email · PDF · Experience. Not a second design.
+   Hidden inside a 3D room or the drivable world (html.in-room, Step 5):
+   the row is fixed at the bottom of the viewport, and on the phone it
+   sat on top of the stick man. The room has its own back button and
+   panels; the row returns in the hall. */
 #fallbackRow{position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:70;
   font:600 12px/1.4 var(--mono);color:#6b655a;letter-spacing:.02em;white-space:nowrap}
+html.in-room #fallbackRow{display:none}
 #fallbackRow a{color:#3d3a33;text-decoration:underline;text-underline-offset:2px}
 #fallbackRow a:hover{color:#17150f}
 @media (max-width:700px){ #fallbackRow{bottom:56px} }
@@ -466,3 +471,18 @@ html.in-room .intro, html.in-room .pills{display:none !important}
 #cwClose{margin-top:20px;background:transparent;color:#9be9a8;border:1px solid rgba(155,233,168,.5);
   padding:11px 18px;border-radius:9px;font:700 15px/1 var(--mono);cursor:pointer}
 #cwClose:hover{border-color:#9be9a8}
+/* Station buttons (Step 8, Jan 1): the Journey station panel's
+   numbered buttons were bare <button>s — a row reading "123456".
+   Dark pills like the door chips (cream on dark, gold border),
+   gold-filled when active. */
+.station-btn{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;
+  background:#241d12;color:#f8f5ee;border:1px solid #b08d3e;border-radius:999px;
+  padding:6px 10px;font:700 14px/1 system-ui,sans-serif;cursor:pointer;margin:0 3px}
+.station-btn:hover{border-color:#f8f5ee}
+.station-btn.active{background:#b08d3e;color:#171208;border-color:#b08d3e}
+/* A station panel covers the 3D room completely (Step 8, Jan 1):
+   the old 72% scrim let the room — including the open doorway and
+   its swung leaf — show through around the card. A station panel
+   is a reading view, so the open door stays out of view until it
+   closes. Other room panels keep the 72% scrim. */
+#cwPanel.station-panel{background:#0b0a08}

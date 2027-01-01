@@ -470,7 +470,7 @@ function initGame() {
   const orbs = [
     { label: "Education", x: 0.15, y: 0.3, got: false, line: "Computer Systems Technician (T141) · GPA 3.76 / 4.0 · Class of 2028" },
     { label: "Results", x: 0.38, y: 0.2, got: false, line: resultsLine },
-    { label: "Experience", x: 0.62, y: 0.3, got: false, line: "Welcome Desk Student Ambassador · Retail Assistant, E&C Luxe (Apr–Dec 2025) · Procurement Apprentice, LALCE" },
+    { label: "Experience", x: 0.62, y: 0.3, got: false, line: "Welcome Desk Student Ambassador (from Jan 2027) · Retail Assistant, E&C Luxe (Apr–Dec 2025) · Procurement Apprentice, LALCE" },
     { label: "Projects", x: 0.85, y: 0.22, got: false, line: "ATLAS · CALEL AI · Hand Figure Filter · Angel Collection online shop · this portfolio" },
     { label: "Creator Work", x: 0.3, y: 0.62, got: false, line: "Ambassador at @seamly.art · Campus Creator · Logitech Digital Nomad setup" },
     { label: "Direction", x: 0.7, y: 0.66, got: false, line: "Summer 2027 · full-time · Toronto — IT Support · Cloud & Systems · Cybersecurity · Web & Full-Stack" },
@@ -712,11 +712,9 @@ function showStation(i) {
   if (!j) return;
   const s = j.stations[i];
   const art = $("#journeyArtifact");
-  /* R8 (Dec 31 spec): the "14 applications" figure stays in data/journey.json
-     as internal data only and must not be rendered — no private application
-     history, companies or counts on display. The Summer 2027 station keeps
-     its title; its count/company text is withheld from the display. */
-  const text = s.name === "Summer 2027" ? "" : s.artifact.text;
+  /* No application counts are stored or shown anywhere — the Summer
+     2027 station shows only its public forward-looking line. */
+  const text = s.artifact.text;
   if (art) art.innerHTML = "<b>" + s.artifact.title + "</b><span>" + text + "</span>";
   $$(".t-station").forEach((el, k) => el.classList.toggle("active", k === i));
   const fill = $("#tFill");

@@ -95,7 +95,7 @@ const ROLE_COPY = {
     title: 'Why I fit IT Support',
     items: [
       '<b>IT Essentials (COMP 1151, A−)</b> — hardware, operating systems, troubleshooting.',
-      '<b>Welcome Desk Student Ambassador</b> — helping people face to face, every day.',
+      '<b>Welcome Desk Student Ambassador</b> — starting January 2027, helping people face to face.',
       '<b>Communicating Across Contexts (COMM 2000, A+)</b> — patient, clear, professional with users.',
     ],
     projects: 'Projects: this portfolio · Angel Collection shop support.',
@@ -135,7 +135,7 @@ const IDEA_COPY = {
   'idea:ai': { title: 'Artificial Intelligence', nodes: 'CALEL AI · ATLAS · Hand Figure Filter' },
   'idea:gamedev': { title: 'Game Development', nodes: 'SPIDERBALL · the drivable 3D world · interactive systems' },
   'idea:creativity': { title: 'Creativity', nodes: 'Angel Collection shop · portfolio design · content creation' },
-  'idea:communication': { title: 'Communication', nodes: 'Welcome Desk · English Club leadership · explaining technical ideas to ordinary audiences' },
+  'idea:communication': { title: 'Communication', nodes: 'Welcome Desk (from Jan 2027) · English Club leadership · explaining technical ideas to ordinary audiences' },
 };
 
 /* ---------- Behind the Build (My Brain) — real records only ---------- */
@@ -174,7 +174,6 @@ export function getRoomPanelContent(key, id, ctx) {
       html: '<p>ATLAS runs AI models on my own machine with Ollama. Drag the slider: smaller models are faster and lighter, bigger ones think deeper and need more power.</p>' +
         '<input type="range" id="atlasSlider" min="0" max="100" value="35" aria-label="Model size versus speed">' +
         '<p class="atlas-read" id="atlasRead">' + atlasRead(35) + '</p>' +
-        '<p style="color:#9be9a8">No invented benchmarks — qualitative trade-offs only. Measured results would go here when they exist.</p>' +
         '<p>Repository: <a href="https://github.com/collinslinus16/atlas-app" target="_blank" rel="noopener">atlas-app ↗</a></p>',
     };
     if (id === 'portfolio') return {
@@ -249,13 +248,31 @@ export function getRoomPanelContent(key, id, ctx) {
         grades.fall2026.courses.map((c) => '<tr><td>' + esc(c.code) + '</td><td>' + esc(c.title) + '</td><td class="g">' + esc(c.grade) + '</td></tr>').join('') +
         '</table><p style="color:#9be9a8">No coursework files have been supplied yet — the wall shows the verified courses, not uploaded assignments.</p>',
     };
+    /* Step 9 (Jan 1): the Projects board — the four real repositories
+       on the account, with the real descriptions from the GitHub
+       room's own panel (the one authoritative source). No screenshot
+       image of any project exists locally, so the panel links to each
+       live project instead of showing one — it says so plainly. */
+    if (id === 'projects') return {
+      title: 'Projects — real work',
+      html: '<p>Four repositories on the account — the real projects. No screenshots exist yet, so each one links to the live project.</p>' +
+        '<div class="repos">' +
+        '<div class="repo"><a href="https://github.com/collinslinus16/atlas-app" target="_blank" rel="noopener">atlas-app ↗</a><p>ATLAS — my local-AI project.</p></div>' +
+        '<div class="repo"><a href="https://github.com/collinslinus16/collin-portfolio" target="_blank" rel="noopener">collin-portfolio ↗</a><p>This portfolio — the drivable 3D world and this front page.</p></div>' +
+        '<div class="repo"><a href="https://github.com/collinslinus16/mynotes" target="_blank" rel="noopener">mynotes ↗</a><p>My notes.</p></div>' +
+        '<div class="repo"><a href="https://github.com/collinslinus16/angelcollectiontz" target="_blank" rel="noopener">angelcollectiontz ↗</a><p>Angel Collection shop.</p></div>' +
+        '</div>' +
+        '<p>Live shop: <a href="https://angelcollection.github.io" target="_blank" rel="noopener">angelcollection.github.io ↗</a></p>' +
+        '<p>Drivable 3D world: <a href="https://collinslinus16.github.io/collin-portfolio/3d/" target="_blank" rel="noopener">collin-portfolio/3d/ ↗</a></p>' +
+        '<p style="color:#9be9a8">No screenshots exist yet — open the live project to see it.</p>',
+    };
   }
 
   /* ----- Academic ----- */
   if (key === 'academic') {
     if (id === 'gpa') return {
       title: '3.76 / 4.0 — Class of 2028',
-      html: '<p>Fall 2026 GPA, from the official record. No fake trophies, awards or certificates.</p>' +
+      html: '<p>Fall 2026 GPA, from the official record.</p>' +
         '<p>Tap a course plaque on the transcript wall for its grade and the skill it unlocked.</p>',
     };
     if (id.startsWith('course:')) {
@@ -304,8 +321,7 @@ export function getRoomPanelContent(key, id, ctx) {
     if (id === 'exp:retail') return {
       title: 'Retail Assistant · Apr–Dec 2025',
       html: '<p>Customer-facing retail work — selling, serving, and reading a customer face to face.</p>' +
-        '<p><b>What it taught me:</b> patience with people, clear communication, and how to stay calm when a customer is not.</p>' +
-        '<p style="color:#9be9a8">Employer name — to be confirmed. Two names are on record and neither is settled, so none is shown as fact.</p>',
+        '<p><b>What it taught me:</b> patience with people, clear communication, and how to stay calm when a customer is not.</p>',
     };
     if (id === 'exp:lalce') return {
       title: 'Procurement Apprentice — LALCE',
@@ -476,8 +492,7 @@ export function getRoomPanelContent(key, id, ctx) {
       const t = IDEA_COPY[id];
       return {
         title: 'Idea Wall — ' + t.title,
-        html: '<p>Connected projects and genuine interests:</p><p><b>' + esc(t.nodes) + '</b></p>' +
-          '<p style="color:#9be9a8">Only real projects and genuine interests — nothing invented.</p>',
+        html: '<p>Connected projects and genuine interests:</p><p><b>' + esc(t.nodes) + '</b></p>',
       };
     }
     if (JOURNAL_COPY[id]) {
@@ -512,32 +527,34 @@ export function getRoomPanelContent(key, id, ctx) {
       const i = +id.slice(8);
       const s = journey.stations[i];
       if (!s) return { title: 'Station', html: '<p>No station data.</p>' };
-      /* R8: the "14 applications" figure stays internal — the Summer
-         2027 station keeps its title; its count/company text is
-         withheld. V1: the retail employer name is not settled. */
+      /* Summer 2027: the panel shows forward-looking copy; no
+         application counts are stored or shown anywhere. V1: the
+         retail employer name is not settled. */
       let title = s.artifact.title;
       let text = s.artifact.text;
       let note = '';
       if (s.name === 'Summer 2027') {
         title = 'Summer 2027 — the next chapter';
         text = 'Continuing technical development, Summer 2027 internship interests, future projects, professional direction.';
-        note = '<p style="color:#9be9a8">No application history, companies or counts are shown here.</p>';
       }
       if (s.name === 'E&C Luxe') {
         title = 'Retail Assistant · Apr–Dec 2025';
-        note = '<p style="color:#9be9a8">Employer name — to be confirmed. Two names are on record and neither is settled.</p>';
       }
       if (s.name === 'Welcome Desk') {
         title = 'Welcome Desk — Student Ambassador';
         note = '<p style="color:#9be9a8">January 2027 start — incoming role. Future responsibilities are not presented as completed experience.</p>';
       }
+      /* Step 8 (Jan 1): the station buttons were bare <button>s with
+         just a digit — a row that read "123456". They now carry the
+         station-btn class (real pill styling in styles.css), the
+         active state on the current station, and an aria-label, so
+         they read as navigation, not a digit string. */
       const dots = journey.stations.map((st, k) =>
-        '<button data-station="' + k + '"' + (k === i ? ' class="active"' : '') + '>' + (k + 1) + '</button>').join('');
+        '<button data-station="' + k + '" class="station-btn' + (k === i ? ' active' : '') + '" aria-label="Station ' + (k + 1) + ' of ' + journey.stations.length + '">' + (k + 1) + '</button>').join('');
       return {
         title: esc(title),
         html: '<p>' + esc(text) + '</p>' + note +
-          '<p style="margin-top:14px">Station ' + (i + 1) + ' of ' + journey.stations.length + ' · ' + dots + '</p>' +
-          '<p style="color:#9be9a8">Genuine photographs and artifacts for this station are still awaited — none are invented.</p>',
+          '<p style="margin-top:14px">Station ' + (i + 1) + ' of ' + journey.stations.length + ' · ' + dots + '</p>',
       };
     }
     if (id === 'intro') return {
@@ -548,8 +565,7 @@ export function getRoomPanelContent(key, id, ctx) {
     };
     if (id === 'photos') return {
       title: 'Photographs — reserved',
-      html: '<p>Genuine journey photographs and artifacts go here.</p>' +
-        '<p style="color:#9be9a8">Space reserved — nothing invented. Photographs are still awaited.</p>',
+      html: '<p>Genuine journey photographs and artifacts go here.</p>',
     };
   }
 
