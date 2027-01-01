@@ -44,6 +44,7 @@ import { HeadlineManager } from './js/managers/headline-manager.js';
    textures from the numbers in js/rooms/room-data.js; panels (the
    text shown when using an object) live in room-panels.js. */
 import { buildRoom, ROOM_KEYS, githubDayFromUV } from './js/rooms/rooms.js';
+import { findRoomExitPath } from './js/rooms/room-data.js'; /* Step 2: A* walk-out path over the room's own plan */
 import { getRoomPanelContent, wireRoomPanel, stopHfCamera } from './js/rooms/room-panels.js';
 
 const $ = (s) => document.querySelector(s);
@@ -107,7 +108,7 @@ const MOB_FOV = 62;
    62° and goes to 68° — still too narrow to show all four benches on a
    phone, where they come into view as the camera pans with the man. */
 const ROOM_FOV_DESK = 62;
-const ROOM_FOV_MOB = 68;
+const ROOM_FOV_MOB = 80;
 const CAMX_MIN = -2.85, CAMX_MAX = 2.85, LEAD = 1.55;
 /* How far toward the wall the stickman may walk (manTarget z clamp).
    The centre doors' approach points sit at z ≈ −8.97 (door centre z ≈ −9.97
@@ -907,10 +908,15 @@ function drawHeadlinePanel(d) {
      clearly at a glance and when the camera zooms out. The bump
      canvas gets the same text in solid white, so the groove has
      real depth. */
-  const engrave = (text, x, y, font) => {
+  const engrave = (text, x, y, font, flat) => {
     g.font = font;
     g.fillStyle = 'rgba(20, 14, 6, 0.75)'; g.fillText(text, x, y - 2);
-    g.fillStyle = '#fffdf6'; g.fillText(text, x, y + 2);
+    /* The white highlight pass is skipped for flat (small) text
+       (Step 6, Jan 1): at phone size the highlight lightens the
+       strokes until the line reads faint. The name and role lines
+       keep all three passes; the intro line reads as solid dark
+       letters instead. */
+    if (!flat) { g.fillStyle = '#fffdf6'; g.fillText(text, x, y + 2); }
     g.fillStyle = '#171208'; g.fillText(text, x, y);
     if (bg) {
       bg.font = font;
@@ -933,10 +939,12 @@ function drawHeadlinePanel(d) {
   g.letterSpacing = '0px';
   /* Role line: the rotating line, bold. */
   engrave(d.role, 1024, 240, fitFont(d.role, '800', 92, 1900));
-  /* Intro line: the cycling line, semi-bold so it reads clearly
-     (the old 500 weight read faint at phone size). The long A line
-     (~100 chars) shrinks until it fits 1900 px. */
-  engrave(d.intro, 1024, 380, fitFont(d.intro, '600', 48, 1900));
+  /* Intro line: the cycling line, BOLD (800, was 600) and flat — no
+     white highlight pass (Step 6, Jan 1). At phone size the 600-weight
+     line with its highlight read faint; at 800 with a solid dark
+     fill it reads clearly. The long A line (~100 chars) still
+     shrinks until it fits 1900 px. */
+  engrave(d.intro, 1024, 380, fitFont(d.intro, '800', 48, 1900), true);
   if (state.headlineTexture) state.headlineTexture.needsUpdate = true;
   if (state.headlineBumpTexture) state.headlineBumpTexture.needsUpdate = true;
 }
@@ -1230,6 +1238,44 @@ function setHint(el, text) {
   if (el.textContent !== text) el.textContent = text;
 }
 
+/* Chip row stagger (Step 6, Jan 1): portrait door chips overlap —
+   adjacent doors project ~60 px apart while the chips are ~58–69 px
+   wide, so a single row always collides. Each chip goes to the
+   lowest of two rows (0 = on the plaque, 1 = ROW_DY px below) where
+   its rect does not collide with a chip already placed there; a chip
+   that fits in neither row is hidden rather than shown overlapping.
+   The chip's previous row is tried first, so the rows stay stable
+   as the camera pans instead of flickering between rows. Clearance
+   and the door-06 relaxation are the same as the old warn-only check
+   (4 px, 0 for door 06 pairs) — but now the check ACTS. Pure: no DOM,
+   no layout reads (widths are cached offsetWidth, measured once). */
+const CHIP_ROW_DY = 26, CHIP_H = 21, CHIP_CLEAR = 4;
+function assignChipRows(chips) {
+  const rows = [[], []];
+  const placed = [], hidden = [];
+  for (const c of chips) {
+    const tryRows = c.prevRow !== undefined ? [c.prevRow, 1 - c.prevRow] : [0, 1];
+    let done = false;
+    for (const r of tryRows) {
+      const y0 = c.y + r * CHIP_ROW_DY;
+      const collides = rows[r].some((o) => {
+        const limit = (c.key === 'internship' || o.key === 'internship') ? 0 : CHIP_CLEAR;
+        const clearance = (c.x - c.w / 2) - (o.x + o.w / 2);
+        const yOverlap = y0 < o.y + CHIP_H && o.y < y0 + CHIP_H;
+        return clearance < limit && yOverlap;
+      });
+      if (!collides) {
+        rows[r].push({ key: c.key, x: c.x, y: y0, w: c.w });
+        placed.push({ key: c.key, row: r });
+        done = true;
+        break;
+      }
+    }
+    if (!done) hidden.push(c.key);
+  }
+  return { placed, hidden };
+}
+
 function updateOverlays() {
   const chipsBox = $('#doorChips');
   const hintL = $('#hintLeft'), hintR = $('#hintRight');
@@ -1288,43 +1334,43 @@ function updateOverlays() {
         if (chip._shown !== false) { chip.el.style.display = 'none'; chip._shown = false; }
         return;
       }
-      if (chip._shown !== true) { chip.el.style.display = 'block'; chip._shown = true; }
-      /* Chip width for the overlap check, measured ONCE the first
-         time the chip is shown (one layout read per chip per
-         session, never per frame) — the overlap check below then
-         needs no live rect read at all. */
+      /* Chip width for the stagger, measured ONCE the first time the
+         chip is shown (one layout read per chip per session, never
+         per frame) — the assignment below then needs no live rect
+         read at all. */
       if (chip.w === undefined) chip.w = chip.el.offsetWidth || 0;
-      chip.el.style.transform = 'translate3d(' + sp.x + 'px,' + sp.y + 'px,0) translate(-50%,-50%)';
-      shown.push({ key: d.key, el: chip.el, x: sp.x, w: chip.w });
+      shown.push({ key: d.key, el: chip.el, x: sp.x, y: sp.y, w: chip.w, prevRow: chip._row });
     });
-    /* Overlap check, loud: warn when adjacent chips clear by < 4 px.
-       Door 06's two-line chip is relaxed (D-10): ~5 px/side overhang
-       allowed, so its pairs only fail on actual overlap.
-       Touch-drag flicker (Dec 31): the old check measured with
-       getBoundingClientRect AFTER the transform writes above — a
-       live rect read after a write forces a synchronous layout per
-       pair, and the shown set changes often while the camera pans
-       during a drag. Now the clearance comes from the projected
-       centres + the cached widths: (next left edge) - (this right
-       edge). No rect read, no forced layout. */
-    const shownKeys = shown.map((s) => s.key).join(',');
-    let overlap = state.chipOverlap || false;
-    if (shownKeys !== state._chipShownKeys) {
-      state._chipShownKeys = shownKeys;
-      overlap = false;
-      for (let i = 0; i + 1 < shown.length; i++) {
-        const a = shown[i], b = shown[i + 1];
-        const clearance = (b.x - b.w / 2) - (a.x + a.w / 2);
-        const involves06 = a.key === 'internship' || b.key === 'internship';
-        const limit = involves06 ? 0 : 4;
-        if (clearance < limit) {
-          overlap = true;
-          console.warn('[hall3d] CHIP OVERLAP: "' + a.key + '" and "' + b.key +
-            '" clear by ' + clearance.toFixed(1) + ' px (limit ' + limit + ' px)');
-        }
+    /* Stagger (Step 6): adjacent chips overlap in one row, so each
+       chip goes to the lowest of two rows where it does not collide
+       (see assignChipRows above). A chip that fits in neither row is
+       hidden rather than shown overlapping — the old warn-only check
+       is gone. Touch-drag flicker (Dec 31) still holds: the
+       assignment reads projected centres + cached widths only, no
+       getBoundingClientRect, and the display writes below are
+       guarded on change; the transform writes are transform-only
+       (compositor thread), so a drag frame does no sync layout. */
+    shown.sort((a, b) => a.x - b.x);
+    const { placed, hidden } = assignChipRows(shown);
+    const placedByKey = new Map(placed.map((p) => [p.key, p]));
+    const shownByKey = new Map(shown.map((s) => [s.key, s]));
+    state.doors.forEach((d, i) => {
+      const chip = state.chips[i];
+      if (!chip) return;
+      const p = placedByKey.get(d.key);
+      if (!p) {
+        if (chip._shown !== false) { chip.el.style.display = 'none'; chip._shown = false; }
+        return;
       }
+      const s = shownByKey.get(d.key);
+      if (chip._shown !== true) { chip.el.style.display = 'block'; chip._shown = true; }
+      chip._row = p.row;
+      chip.el.style.transform = 'translate3d(' + s.x + 'px,' + (s.y + p.row * CHIP_ROW_DY) + 'px,0) translate(-50%,-50%)';
+    });
+    if (hidden.length) {
+      console.warn('[hall3d] CHIP HIDDEN (no free row): ' + hidden.join(', '));
     }
-    state.chipOverlap = overlap;
+    state.chipOverlap = hidden.length > 0;
     /* More-doors hints: live counts of doors not fully in frame in each
        direction; hidden when none remain that way. setHint writes
        only when the text/visibility actually changes (Dec 31). */
@@ -1553,6 +1599,12 @@ function openRoomPanel(key, id) {
   state.roomPanelOpen = true;
   state.walking = false;
   panel.classList.add('open');
+  /* Step 8 (Jan 1): a station panel is a reading view — it covers
+     the 3D room completely, so the open doorway and its swung leaf
+     stay out of view while the station story is being read. Other
+     room panels keep the 72% scrim. The class is removed on close
+     (closeRoomPanel), so it can never leak into the next panel. */
+  panel.classList.toggle('station-panel', key === 'journey' && id.startsWith('station:'));
   wireRoomPanel(key, id, panel, panelCtx(key));
   return true;
 }
@@ -1563,7 +1615,7 @@ function closeRoomPanel() {
   stopHfCamera();
   state.roomPanelOpen = false;
   const panel = $('#cwPanel');
-  if (panel) panel.classList.remove('open');
+  if (panel) { panel.classList.remove('open'); panel.classList.remove('station-panel'); }
 }
 
 /* Small transient toast inside a room (orb collected, etc.). The
@@ -1672,21 +1724,38 @@ function enterRoom(d, desc) {
    it (he walks to the doorway under room collision); the tick carries
    him through the doorway (hall collision past the plane) to the hall
    spot; finishRoomExit closes the room out when he arrives. The
-   #cwBack button uses the same path — one exit, not two. */
+   #cwBack button uses the same path — one exit, not two.
+   Step 2 (Jan 1, 2027): the walk-out is PLANNED, not a straight
+   line. A straight target at the doorway stops him 0.25 m short of
+   the crossing (the old target (0, 0, 0.2) never reaches z < -0.05),
+   clips the front-wall corner from a front-corner exit pad, and
+   runs head-on into a centre solid (Academic pedestal, Experience
+   screen, Contact desk, GitHub console) from the deep aisle — where
+   the collision drops the walk target and he stops until the
+   watchdog rescues him. So beginRoomExit plans an A* path over the
+   room's own plan (findRoomExitPath, room-data.js): waypoints from
+   where he stands to the doorway point, routed around the furniture.
+   The tick follows the waypoints, then walks him straight through
+   the gap to a point past the doorway plane. The watchdog stays
+   untouched as the last resort. */
 function beginRoomExit() {
   const r = inRoom();
   if (!r || state.exiting) return;
   closeRoomPanel();
   stopHfCamera();
   if (r.key === 'brain' && state.brainAudio) state.brainAudio.fadeOutAndPause();
-  const doorExit = r.group.localToWorld(new THREE.Vector3(0, 0, 0.2));
+  const local = r.group.worldToLocal(state.manPos.clone());
+  const pathLocal = findRoomExitPath(r.key, local.x, local.z) || [{ x: 0, z: 0.2 }];
+  const path = pathLocal.map((p) => r.group.localToWorld(new THREE.Vector3(p.x, 0, p.z)));
+  const throughPoint = r.group.localToWorld(new THREE.Vector3(0, 0, -0.6));
   state.exiting = {
-    key: r.key, phase: 'to-door',
+    key: r.key, phase: 'to-door', leg: 'path',
+    path, pathIdx: 0, throughPoint,
     room: r.group, door: r.door,
     startedAt: performance.now(), lastMovedAt: performance.now(),
     lastX: state.manPos.x, lastZ: state.manPos.z,
   };
-  state.manTarget.set(doorExit.x, 0, doorExit.z);
+  state.manTarget.set(path[0].x, 0, path[0].z);
   state.walking = true;
   unlockCheck();
 }
@@ -2896,6 +2965,29 @@ function tick(dtOverride) {
       const moved = Math.hypot(state.manPos.x - ex.lastX, state.manPos.z - ex.lastZ);
       if (moved > 0.01) { ex.lastMovedAt = performance.now(); ex.lastX = state.manPos.x; ex.lastZ = state.manPos.z; }
       if (ex.phase === 'to-door') {
+        /* Step 2: follow the planned exit path (A* waypoints from
+           beginRoomExit), one waypoint at a time. On arrival at a
+           waypoint (walking stopped, within 0.15 m of the target)
+           advance to the next; after the last waypoint — the doorway
+           point (0, 0, 0.2) — walk straight through the gap to the
+           through-point (0, 0, -0.6), past the doorway plane, so the
+           crossing below fires mid-walk instead of the man stopping
+           short of it and waiting for the watchdog. The proximity
+           guard means a genuine block (he stopped short of a
+           waypoint) never advances him — the watchdog still rescues
+           that case. */
+        if (ex.leg === 'path' && !state.walking &&
+            Math.hypot(state.manPos.x - state.manTarget.x, state.manPos.z - state.manTarget.z) < 0.15) {
+          if (ex.pathIdx < ex.path.length - 1) {
+            ex.pathIdx++;
+            state.manTarget.set(ex.path[ex.pathIdx].x, 0, ex.path[ex.pathIdx].z);
+            state.walking = true;
+          } else {
+            ex.leg = 'through';
+            state.manTarget.set(ex.throughPoint.x, 0, ex.throughPoint.z);
+            state.walking = true;
+          }
+        }
         const local = ex.room.worldToLocal(state.manPos.clone());
         if (local.z < -0.05) {
           ex.phase = 'to-hall';
@@ -3047,10 +3139,33 @@ function tick(dtOverride) {
     const eCamZ = framing ? framing.entryCam[2] : 0.7;
     const eLookY = framing ? framing.entryLook[1] : 1.0;
     const eLookZ = framing ? framing.entryLook[2] : 4.5;
-    const camPos = _rc.group.localToWorld(new THREE.Vector3(
-      cx * (1 - nearDoor * 0.5), lerp(eCamY, 1.9, nearDoor), lerp(eCamZ, -0.3, nearDoor)));
-    const look = _rc.group.localToWorld(new THREE.Vector3(
-      lerp(cx * 0.6, local.x, Math.max(nearDoor, 0.75)), eLookY, lerp(eLookZ, local.z, nearDoor)));
+    const dollyZ = framing && framing.dollyZ !== undefined ? framing.dollyZ : -0.3;
+    /* Portrait establishing view (Step 5, Jan 1): on the phone the old
+       entry framing put the camera 0.7 m behind the man, so he filled
+       the frame and the benches sat outside the narrow portrait FOV —
+       the room read as a blank wall on entry, and walking back to the
+       doorway brought the blank wall back. While he is near the door
+       and NOT heading for the exit pad, the camera stays back in the
+       hall (z eCamZ, dollying to dollyZ as he nears the door), low
+       (y eCamY), and looks at the room (the benches), not at him —
+       he sits in the lower frame, the benches fill the upper frame.
+       Heading for the pad (or walking out) keeps the old swing below,
+       so he stays in frame all the way out. Desktop is unchanged. */
+    const tLocal = _rc.group.worldToLocal(state.manTarget.clone());
+    const headingToExit = _rc.exit && Math.hypot(tLocal.x - _rc.exit.x, tLocal.z - _rc.exit.z) < 1.0;
+    const establishing = state.isPortrait && nearDoor > 0.15 && !state.exiting && !headingToExit;
+    let camPos, look;
+    if (establishing) {
+      camPos = _rc.group.localToWorld(new THREE.Vector3(
+        cx * (1 - nearDoor * 0.5), eCamY, lerp(eCamZ, dollyZ, nearDoor)));
+      look = _rc.group.localToWorld(new THREE.Vector3(
+        lerp(cx * 0.6, local.x, 0.75), eLookY, eLookZ));
+    } else {
+      camPos = _rc.group.localToWorld(new THREE.Vector3(
+        cx * (1 - nearDoor * 0.5), lerp(eCamY, 1.9, nearDoor), lerp(eCamZ, -0.3, nearDoor)));
+      look = _rc.group.localToWorld(new THREE.Vector3(
+        lerp(cx * 0.6, local.x, Math.max(nearDoor, 0.75)), eLookY, lerp(eLookZ, local.z, nearDoor)));
+    }
     const im = state.managers ? state.managers.input : null;
     const k = im ? im.followEase(dt, Math.min(1, dt * 3)) : Math.min(1, dt * 3);
     state.camera.position.lerp(camPos, k);

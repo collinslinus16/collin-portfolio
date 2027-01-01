@@ -50,50 +50,69 @@ export const CameraView = {
    yet, so it is the only entry; Phase 4 adds one entry per room as
    it is built — a room with no entry here uses the hall defaults and
    is NOT complete. fovDesk/fovMob are the entry FOVs; entryCam /
-   entryLook are room-local (x, y, z) for the establishing view. */
+   entryLook are room-local (x, y, z) for the establishing view.
+   DESKTOP uses each room's own entryCam/entryLook. PORTRAIT uses the
+   shared ROOM_ENTRY_MOB entry for every room (Step 5, Jan 1): all
+   nine rooms are the same 7.5 x 5.5 m box with the same doorway, so
+   one establishing view serves them all — the camera stays back in
+   the hall (z -0.6, dollying to dollyZ as he nears the door), low
+   (y 1.6), FOV 80, looking at the back wall, so the man sits in the
+   lower frame and the benches fill the upper frame instead of him
+   filling it. */
+/* Shared portrait establishing entry (Step 5, Jan 1) — see the header
+   comment. The camera sits in the hall just outside the doorway, so
+   the man (who enters at local z 1.4) is ~2 m away instead of 0.7 m,
+   and the 80° FOV shows the back benches beside him. dollyZ is where
+   the camera ends up as he walks back to the doorway (nearDoor = 1):
+   further back keeps him fully in frame; the top edge still clears
+   the doorway lintel (2.3 m) at that height. */
+export const ROOM_ENTRY_MOB = {
+  entryCam: [0, 1.6, -0.6], entryLook: [0, 1.2, 4.5], dollyZ: -1.0,
+};
+
 export const ROOM_FRAMING = {
   coursework: {
-    fovDesk: 62, fovMob: 68,
+    fovDesk: 62, fovMob: 80,
     entryCam: [0, 2.5, 0.7], entryLook: [0, 1.0, 4.5],
-    note: 'Side benches sit ~42° off the doorway axis; 62° desktop FOV shows all four on entry. Portrait 68° still cannot show all four at once — they come into view as the camera pans with the man (Phase 4 must solve this per room, not by removing furniture). Entry camera at local z 0.7: the Phase 4 front wall (z 0.3, lintel above 2.3 m) puts the old z 0.35 camera inside the lintel.',
+    note: 'Side benches sit ~42° off the doorway axis; 62° desktop FOV shows all four on entry. Portrait uses the shared establishing view (camera back in the hall, FOV 80): the two back benches and the chalkboard read as furnished on entry, the outer benches come into view as the camera pans with the man.',
   },
   ai: {
-    fovDesk: 62, fovMob: 68,
+    fovDesk: 62, fovMob: 80,
     entryCam: [0, 2.5, 0.7], entryLook: [0, 1.0, 4.5],
     note: 'Three workbenches across the back wall; the experiment shelf is on the right wall and comes into view as the camera pans with the man.',
   },
   academic: {
-    fovDesk: 62, fovMob: 68,
+    fovDesk: 62, fovMob: 80,
     entryCam: [0, 2.5, 0.7], entryLook: [0, 1.1, 4.5],
     note: 'GPA centrepiece on its pedestal centre-room; transcript plaques on the back wall; skills/modes boards on the side walls.',
   },
   internship: {
-    fovDesk: 62, fovMob: 68,
+    fovDesk: 62, fovMob: 80,
     entryCam: [0, 2.5, 0.7], entryLook: [0, 1.0, 4.5],
     note: 'Role Fit screen centre-room; experience cards on the back wall; availability board right, contact desk front-left.',
   },
   contact: {
-    fovDesk: 62, fovMob: 68,
+    fovDesk: 62, fovMob: 80,
     entryCam: [0, 2.5, 0.7], entryLook: [0, 1.2, 4.6],
     note: 'Pegboard fills the back wall; message desk centre-room.',
   },
   resume: {
-    fovDesk: 62, fovMob: 68,
+    fovDesk: 62, fovMob: 80,
     entryCam: [0, 2.6, 0.7], entryLook: [0, 1.0, 4.0],
     note: 'Six orbs on floor discs across the room; snapshot board on the back wall; shortcuts desk front-right.',
   },
   github: {
-    fovDesk: 62, fovMob: 68,
+    fovDesk: 62, fovMob: 80,
     entryCam: [0, 2.5, 0.7], entryLook: [0, 1.2, 4.6],
     note: 'Contribution grid fills the back wall; flagship panels on the side walls.',
   },
   brain: {
-    fovDesk: 62, fovMob: 68,
+    fovDesk: 62, fovMob: 80,
     entryCam: [0, 2.5, 0.7], entryLook: [0, 1.0, 4.5],
     note: 'Idea Wall on the back wall; journal cards left, Creator Corner right, music desk back-right.',
   },
   journey: {
-    fovDesk: 62, fovMob: 68,
+    fovDesk: 62, fovMob: 80,
     entryCam: [0, 2.5, 0.7], entryLook: [0, 1.2, 4.6],
     note: 'Six station pedestals on an arc across the back; intro board left, photo frame right.',
   },
@@ -108,14 +127,24 @@ export class CameraManager {
   setView(view) { this.view = view; }
 
   /* Framing for a room key + viewport. Returns {fov, entryCam,
-     entryLook} or null when the room has no framing entry (Phase 4
-     has not defined it yet — the caller must not guess). */
+     entryLook, dollyZ} or null when the room has no framing entry
+     (Phase 4 has not defined it yet — the caller must not guess).
+     Portrait returns the shared ROOM_ENTRY_MOB establishing entry
+     (Step 5); desktop returns the room's own entry. */
   framingFor(roomKey, portrait) {
     const f = ROOM_FRAMING[roomKey];
     if (!f) return null;
+    if (portrait) {
+      return {
+        fov: f.fovMob,
+        entryCam: ROOM_ENTRY_MOB.entryCam, entryLook: ROOM_ENTRY_MOB.entryLook,
+        dollyZ: ROOM_ENTRY_MOB.dollyZ,
+      };
+    }
     return {
-      fov: portrait ? f.fovMob : f.fovDesk,
+      fov: f.fovDesk,
       entryCam: f.entryCam, entryLook: f.entryLook,
+      dollyZ: -0.3,
     };
   }
 

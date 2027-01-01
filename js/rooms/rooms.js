@@ -57,7 +57,7 @@ const JOURNEY_FALLBACK = { stations: [
   { name: 'E&C Luxe', short: 'E&C Luxe', artifact: { title: 'E&C Luxe — Retail Assistant · Apr–Dec 2025', text: 'Learned to sell, serve and read a customer face to face.' } },
   { name: 'LALCE', short: 'LALCE', artifact: { title: 'LALCE — Procurement Apprentice', text: 'Learned how buying, stock and suppliers actually work.' } },
   { name: 'Toronto', short: 'Toronto', artifact: { title: 'Toronto — arrived', text: 'Moved to Toronto to study Computer Systems Technician — new country, new start.' } },
-  { name: 'Welcome Desk', short: 'Welcome Desk', artifact: { title: 'Welcome Desk — Student Ambassador', text: 'The first friendly face new students meet on campus.' } },
+  { name: 'Welcome Desk', short: 'Welcome Desk', artifact: { title: 'Welcome Desk — Student Ambassador', text: 'Starting January 2027 — the first friendly face new students meet on campus.' } },
   { name: 'Summer 2027', short: 'Summer 2027', artifact: { title: 'Summer 2027 — the next chapter', text: 'Continuing technical development, Summer 2027 internship interests, future projects, professional direction.' } },
 ] };
 
@@ -162,8 +162,8 @@ function drawAtlasScreen(g, W, H) {
     'smaller = faster + lighter,',
     'bigger = deeper + more power.',
     '',
-    'No invented benchmarks —',
-    'qualitative trade-offs only.',
+    'Models run locally —',
+    'no cloud needed.',
   ];
   lines.forEach((l, i) => g.fillText(l, 48, 130 + i * 44));
 }
@@ -422,6 +422,70 @@ export function drawCWWebScreen(g, W, H) {
   g.fillText('current code, so it is not shown here.', 48, y);
 }
 
+/* ---- Coursework lab props (Step 9, Jan 1) ----
+   Real lab objects on each bench, built from Three.js primitives
+   only (Box, Cylinder, Torus) — no external asset, no download, so
+   this step uses no CC0 asset at all. Every prop sits on the bench
+   top (surface y = 0.99) in bench-local coords, inside the bench's
+   1.9 x 0.8 footprint, so it rides on the bench's existing
+   collision solid (ROOM_DEFS coursework) and changes no collider,
+   no hitMesh and no screen. The small detail meshes (port lights,
+   power light, coffee, phone screen, book covers) sit on or against
+   their main prop and never extend past the bench. */
+function buildLabProps(key) {
+  const g = new THREE.Group();
+  const dark = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.7 });
+  const brass = new THREE.MeshStandardMaterial({ color: 0xb08d4f, roughness: 0.5 });
+  const cream = new THREE.MeshStandardMaterial({ color: 0xfbf8f1, roughness: 0.7 });
+  const green = new THREE.MeshStandardMaterial({ color: 0x1d3a24, roughness: 0.6 });
+  const light = new THREE.MeshStandardMaterial({ color: 0x9be9a8, emissive: 0x9be9a8, emissiveIntensity: 1.2 });
+  const box = (w, h, d, mat, x, y, z, ry) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    if (ry) m.rotation.y = ry;
+    g.add(m);
+    return m;
+  };
+  if (key === 'networks') {
+    /* Router with four port lights, right side of the bench. */
+    box(0.45, 0.10, 0.28, dark, 0.70, 1.04, -0.10);
+    [0.52, 0.60, 0.68, 0.76].forEach((x) => box(0.03, 0.02, 0.01, light, x, 1.04, 0.045));
+    /* Coiled cable, left side, lying flat. */
+    const coil = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.025, 10, 24), dark);
+    coil.position.set(-0.68, 1.015, 0.18);
+    coil.rotation.x = Math.PI / 2;
+    g.add(coil);
+  }
+  if (key === 'linux') {
+    /* Tower PC, right side; power light on its front face. */
+    box(0.22, 0.50, 0.40, dark, 0.72, 1.24, 0.05);
+    box(0.02, 0.02, 0.01, light, 0.72, 1.40, 0.255);
+    /* Closed notebook, left side: dark cover, cream pages. */
+    box(0.31, 0.006, 0.23, dark, -0.65, 0.993, 0.15);
+    box(0.30, 0.014, 0.22, cream, -0.65, 1.003, 0.15);
+  }
+  if (key === 'sql') {
+    /* Two books, stacked and slightly turned; a mug of coffee. */
+    box(0.34, 0.04, 0.24, green, 0.68, 1.01, 0.12, 0.10);
+    box(0.30, 0.04, 0.22, brass, 0.68, 1.05, 0.12, -0.12);
+    const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.09, 20), cream);
+    mug.position.set(-0.68, 1.035, 0.18);
+    g.add(mug);
+    const coffee = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.005, 20),
+      new THREE.MeshStandardMaterial({ color: 0x2a1a0c, roughness: 0.4 }));
+    coffee.position.set(-0.68, 1.078, 0.18);
+    g.add(coffee);
+  }
+  if (key === 'webdev') {
+    /* Phone lying flat, screen up; notebook, left side. */
+    box(0.09, 0.012, 0.17, dark, 0.68, 1.00, 0.12, -0.2);
+    box(0.08, 0.002, 0.15, light, 0.68, 1.007, 0.12, -0.2);
+    box(0.32, 0.02, 0.24, dark, -0.65, 1.00, 0.15);
+    box(0.30, 0.014, 0.22, cream, -0.65, 1.013, 0.15);
+  }
+  return g;
+}
+
 function buildCoursework(ctx, door) {
   const desc = newDesc(ctx, 'coursework', door);
   const group = makeShell(ctx, {
@@ -454,6 +518,11 @@ function buildCoursework(ctx, door) {
      posts (room-kit buildBench) — no floating planes. */
   const placeBench = (key, label, x, z) => {
     const b = buildBench(key, label, screens[key]);
+    /* Step 9 (Jan 1): real lab objects on the bench — router, tower,
+       books, mug, phone, notebooks. They ride on the bench top in
+       bench-local coords, inside the bench's existing collision
+       solid, so collision, hitMeshes and screens are unchanged. */
+    b.group.add(buildLabProps(key));
     const built = placeInRoom(desc, b, x, z, Math.PI, key,
       (on) => { if (b.topMat) b.topMat.emissive.setHex(on ? 0x2a1f0d : 0x000000); });
     if (key === 'sql') desc.screens.sql.tex = b.tex;
@@ -506,6 +575,42 @@ function buildCoursework(ctx, door) {
   desc.group.add(lwMesh);
   desc.hitMeshes.push(lwMesh);
   if (ctx.register) ctx.register('learning', { onUse: () => ctx.openPanel('learning') });
+  /* Projects board on the right wall (Step 9, Jan 1): the four real
+     repositories on the account, with their real URLs, the live shop
+     and the honest note that no screenshots exist yet. Every repo,
+     URL and description comes from the site's own GitHub room/panel
+     — the one authoritative source — and nothing is invented. The
+     text is the strong dark #2a2620 on #fbf8f1 (Step 7 bar, 14:1).
+     The board mirrors the Learning Wall on the left wall. */
+  const projects = [
+    ['atlas-app', 'ATLAS, local AI', 'github.com/collinslinus16/atlas-app'],
+    ['collin-portfolio', 'This portfolio + drivable 3D world', 'github.com/collinslinus16/collin-portfolio'],
+    ['mynotes', 'My notes', 'github.com/collinslinus16/mynotes'],
+    ['angelcollectiontz', 'Angel Collection shop', 'github.com/collinslinus16/angelcollectiontz'],
+  ];
+  const pb = textBoard(1024, 640, (g, W, H) => {
+    g.fillStyle = '#fbf8f1'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#2a2620'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    g.font = '700 44px system-ui, sans-serif';
+    g.fillText('PROJECTS — REAL WORK', 48, 76);
+    let y = 140;
+    projects.forEach(([name, what, url]) => {
+      g.font = '700 32px system-ui, sans-serif';
+      g.fillText(name + ' — ' + what, 48, y);
+      g.font = '400 26px ui-monospace, monospace';
+      g.fillText(url, 48, y + 36);
+      y += 104;
+    });
+    g.font = '400 28px system-ui, sans-serif';
+    g.fillText('Live shop: angelcollection.github.io', 48, 560);
+    g.fillText('No screenshots yet — open the live project.', 48, 596);
+  });
+  const pbMesh = wallBoard(1.9, 1.19, pb.texture, 3.66, 1.9, 2.8);
+  pbMesh.rotation.y = -Math.PI / 2;
+  pbMesh.userData.roomId = 'projects';
+  desc.group.add(pbMesh);
+  desc.hitMeshes.push(pbMesh);
+  if (ctx.register) ctx.register('projects', { onUse: () => ctx.openPanel('projects') });
   return finishRoom(desc, door);
 }
 
@@ -712,7 +817,9 @@ function buildContact(ctx, door) {
     g.font = '700 54px system-ui, sans-serif';
     g.fillText('THE PEGBOARD', 512, 70);
     g.font = '400 30px system-ui, sans-serif';
-    g.fillStyle = '#5a5344';
+    /* Step 7 (Jan 1): the subtitle was #5a5344 (6.13:1) — now the
+       strong dark, 12.10:1, the same bar as the plaques. */
+    g.fillStyle = '#2a2620';
     g.fillText('Everything is mounted here like brass nameplates.', 512, 580);
   });
   const pegMesh = wallBoard(3.4, 2.12, peg.texture, 0, 1.9, ROOM_DIMS.d - 0.09);
@@ -742,7 +849,9 @@ function buildContact(ctx, door) {
     g.font = '700 62px system-ui, sans-serif';
     g.fillText(p.label, 512, 92);
     g.font = '400 52px ui-monospace, monospace';
-    g.fillStyle = '#5a5344';
+    /* Step 7 (Jan 1): the card sub (email/handle) was #5a5344
+       (7.19:1) — now the strong dark, 14.18:1, like the label. */
+    g.fillStyle = '#2a2620';
     g.fillText(p.sub, 512, 180);
     const card = new THREE.Mesh(
       new THREE.PlaneGeometry(1.5, 0.375),
@@ -768,7 +877,7 @@ const ORB_COLORS = {
 const SNAPSHOT_LINES = {
   Education: 'Computer Systems Technician (T141) · GPA 3.76 / 4.0 · Class of 2028',
   Results: 'Fall 2026: COMM 2000 A+ · COMP 1234 A · COMP 1151 A− · COMP 1236 B · MATH 1162 A · COMP 1238 A',
-  Experience: 'Welcome Desk Student Ambassador · Retail Assistant, E&C Luxe (Apr–Dec 2025) · Procurement Apprentice, LALCE',
+  Experience: 'Welcome Desk Student Ambassador (from Jan 2027) · Retail Assistant, E&C Luxe (Apr–Dec 2025) · Procurement Apprentice, LALCE',
   Projects: 'ATLAS · CALEL AI · Hand Figure Filter · Angel Collection online shop · this portfolio',
   'Creator Work': 'Ambassador at @seamly.art · Campus Creator · Logitech Digital Nomad setup',
   Direction: 'Summer 2027 · full-time · Toronto — IT Support · Cloud & Systems · Cybersecurity · Web & Full-Stack',
@@ -1175,11 +1284,15 @@ function buildJourney(ctx, door) {
     g.fillText("I'm Collin,", 48, 180);
     g.fillText('a developer.', 48, 268);
     g.font = '400 32px system-ui, sans-serif';
-    g.fillStyle = '#5a5344';
+    /* Step 7 (Jan 1): the body was #5a5344 (7.19:1) — now the strong
+       dark, 14.18:1, like the headings. */
+    g.fillStyle = '#2a2620';
     g.fillText('Computer Systems Technician student', 48, 360);
     g.fillText('in Toronto. Class of 2028.', 48, 408);
     g.fillText('GPA 3.76 / 4.0.', 48, 456);
-    g.fillStyle = '#8a8371'; g.font = '400 28px system-ui, sans-serif';
+    /* Step 7 (Jan 1): the closing lines were #8a8371 (3.56:1, the
+       palest text in the room) — now the strong dark, 14.18:1. */
+    g.fillStyle = '#2a2620'; g.font = '400 28px system-ui, sans-serif';
     g.fillText('Explore my work through the ten doors —', 48, 560);
     g.fillText('this room is where the story starts.', 48, 604);
   });
@@ -1189,19 +1302,22 @@ function buildJourney(ctx, door) {
   desc.group.add(introMesh);
   desc.hitMeshes.push(introMesh);
   if (ctx.register) ctx.register('intro', { onUse: () => ctx.openPanel('intro') });
-  /* Empty labelled photo frame on the right wall (V10: genuine
-     journey photographs still awaited — nothing invented). */
+  /* Empty labelled photo frame on the right wall (V10). */
   const photos = textBoard(1024, 640, (g, W, H) => {
     g.fillStyle = '#efe8d8'; g.fillRect(0, 0, W, H);
     g.strokeStyle = '#b9a86f'; g.lineWidth = 10; g.strokeRect(24, 24, 976, 592);
-    g.fillStyle = '#5a5344'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    /* Step 7 (Jan 1): the title and body were #5a5344 (6.24:1) —
+       now the strong dark, ~12.5:1, like the station plaques. */
+    g.fillStyle = '#2a2620'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.font = '700 44px system-ui, sans-serif';
     g.fillText('PHOTOGRAPHS', 512, 220);
     g.font = '400 32px system-ui, sans-serif';
     g.fillText('Genuine journey photographs', 512, 300);
     g.fillText('and artifacts go here.', 512, 348);
-    g.fillStyle = '#8a8371'; g.font = '400 28px system-ui, sans-serif';
-    g.fillText('Space reserved — nothing invented.', 512, 460);
+    /* Step 7 (Jan 1): "Space reserved." was #8a8371 (3.09:1, the
+       palest text in the room) — now the strong dark, ~12.5:1. */
+    g.fillStyle = '#2a2620'; g.font = '400 28px system-ui, sans-serif';
+    g.fillText('Space reserved.', 512, 460);
   });
   const photosMesh = wallBoard(1.9, 1.19, photos.texture, 3.66, 1.9, 2.8);
   photosMesh.rotation.y = -Math.PI / 2;
