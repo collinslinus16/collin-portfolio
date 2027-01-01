@@ -2518,6 +2518,7 @@ function beginPassage(d) {
       if (!state.builtRooms[d.key]) {
         const desc = buildRoom(d.key, roomCtx(d));
         state.builtRooms[d.key] = desc;
+        state.scene.add(desc.group);
         if (state.managers) state.managers.world.registerRoom(d.key, desc.group);
         desc.group.updateMatrixWorld(true);
       }
