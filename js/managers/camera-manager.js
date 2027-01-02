@@ -52,22 +52,23 @@ export const CameraView = {
    is NOT complete. fovDesk/fovMob are the entry FOVs; entryCam /
    entryLook are room-local (x, y, z) for the establishing view.
    DESKTOP uses each room's own entryCam/entryLook. PORTRAIT uses the
-   shared ROOM_ENTRY_MOB entry for every room (Step 5, Jan 1): all
-   nine rooms are the same 7.5 x 5.5 m box with the same doorway, so
-   one establishing view serves them all — the camera stays back in
-   the hall (z -0.6, dollying to dollyZ as he nears the door), low
-   (y 1.6), FOV 80, looking at the back wall, so the man sits in the
-   lower frame and the benches fill the upper frame instead of him
-   filling it. */
-/* Shared portrait establishing entry (Step 5, Jan 1) — see the header
-   comment. The camera sits in the hall just outside the doorway, so
-   the man (who enters at local z 1.4) is ~2 m away instead of 0.7 m,
-   and the 80° FOV shows the back benches beside him. dollyZ is where
-   the camera ends up as he walks back to the doorway (nearDoor = 1):
-   further back keeps him fully in frame; the top edge still clears
-   the doorway lintel (2.3 m) at that height. */
+   shared ROOM_ENTRY_MOB entry for every room (Step 5, Jan 1; entry
+   revised Step 1, Jan 2): all nine rooms are the same 7.5 x 5.5 m box
+   with the same doorway, so one establishing view serves them all —
+   the camera sits inside the room just past the doorway (z 0.35),
+   higher (y 2.4), FOV 80, looking down slightly at the back wall,
+   so the room's furniture is visible on entry instead of the door
+   frame filling the screen. */
+/* Shared portrait establishing entry — see the header comment. The
+   camera sits INSIDE the room, just past the doorway (z 0.35), higher
+   (y 2.4) and looking down slightly at the back wall (entryLook y 0.9,
+   z 4.5), so the door frame no longer fills the screen and the room's
+   furniture is visible on entry. dollyZ 0.3 is where the camera ends
+   up as he walks back to the doorway (nearDoor = 1). (Step 1, Jan 2:
+   the old entry put the camera outside the room at z -0.6, y 1.6,
+   and the door frame ~0.7 m in front of it filled the phone screen.) */
 export const ROOM_ENTRY_MOB = {
-  entryCam: [0, 1.6, -0.6], entryLook: [0, 1.2, 4.5], dollyZ: -1.0,
+  entryCam: [0, 2.4, 0.35], entryLook: [0, 0.9, 4.5], dollyZ: 0.3,
 };
 
 export const ROOM_FRAMING = {
