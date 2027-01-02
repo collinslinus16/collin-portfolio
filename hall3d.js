@@ -2608,6 +2608,10 @@ function beginPassage(d) {
       animateLeaf(d.pivot, 0, 0.6);
       return;
     }
+    /* Step 2 (Jan 2, 2027): rooms are added to the scene and never
+       hidden, so an old room's wall covers the new one on a second
+       visit. Show only the room being entered. */
+    for (const [k, v] of Object.entries(state.builtRooms)) v.group.visible = (k === d.key);
     const built = state.builtRooms[d.key];
     applyRoomFov(d.key); /* widen for the room during the entry flight */
     inside = built.group.localToWorld(new THREE.Vector3(0, 0, 1.4));
